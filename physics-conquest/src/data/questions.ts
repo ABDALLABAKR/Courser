@@ -246,6 +246,87 @@ const BANK: Record<CategoryId, Record<Difficulty, Row[]>> = {
   },
 };
 
+/**
+ * Extra challenging questions (all "hard"): reasoning, common misconceptions, graph reading and short
+ * two-step problems with clean numbers — demanding, but still quick to answer within the timer.
+ */
+const HARD_EXTRA: Record<CategoryId, Row[]> = {
+  motion: [
+    ['calc', r`A runner completes one $400\ \text{m}$ lap of a track in $80\ \text{s}$ and finishes where she started. What are her average speed and average velocity?`, r`Speed $5\ \text{m/s}$, velocity $0\ \text{m/s}$`, [r`Speed $0\ \text{m/s}$, velocity $5\ \text{m/s}$`, r`Speed $5\ \text{m/s}$, velocity $5\ \text{m/s}$`, r`Speed $0\ \text{m/s}$, velocity $0\ \text{m/s}$`], 'Average speed uses the distance (400 m); average velocity uses the displacement, which is zero.'],
+    ['calc', r`A car drives $60\ \text{km}$ east in $1\ \text{h}$, then $60\ \text{km}$ west in $1\ \text{h}$. What is its average velocity for the whole trip?`, r`$0\ \text{km/h}$`, [r`$60\ \text{km/h}$ east`, r`$30\ \text{km/h}$ east`, r`$120\ \text{km/h}$`], 'The car ends where it started: zero displacement, so zero average velocity.'],
+    ['mc', 'Two straight lines on a position–time graph both rise; line A is steeper than line B. What can you conclude?', 'A has a greater velocity than B', ['A has a greater acceleration than B', 'B is moving faster than A', 'Both objects are at rest']],
+    ['mc', 'A position–time graph is a straight line sloping downward. What is the object’s velocity?', 'Constant and negative', ['Decreasing towards zero', 'Constant and positive', 'Increasing (it is accelerating)'], 'A straight line has a constant slope; downward means negative.'],
+    ['calc', r`A bus travels $120\ \text{km}$ in $2\ \text{h}$, stops for $1\ \text{h}$, then travels $60\ \text{km}$ in $1\ \text{h}$. What is its average speed for the whole trip, including the stop?`, r`$45\ \text{km/h}$`, [r`$60\ \text{km/h}$`, r`$30\ \text{km/h}$`, r`$40\ \text{km/h}$`], r`Total distance $180\ \text{km}$ over a total time of $4\ \text{h}$: $180 \div 4 = 45\ \text{km/h}$ (the stop counts as time).`],
+    ['mc', 'Can the magnitude of an object’s displacement ever be greater than the distance it travelled?', 'No — it is at most equal to the distance', ['Yes, when it moves backwards', 'Yes, always', 'Only for vertical motion'], 'They are equal only for straight-line motion in one direction.'],
+  ],
+  acceleration: [
+    ['mc', 'A car moving east is slowing down. In which direction is its acceleration?', 'West', ['East', 'There is no acceleration', 'Downward'], 'Slowing down: acceleration is opposite to the velocity.'],
+    ['calc', r`On a velocity–time graph, a straight line falls from $+20\ \text{m/s}$ to $0$ in $4\ \text{s}$. What is the acceleration?`, r`$-5\ \text{m/s}^2$`, [r`$+5\ \text{m/s}^2$`, r`$-80\ \text{m/s}^2$`, r`$-0.2\ \text{m/s}^2$`], r`$a = \dfrac{0 - 20}{4} = -5\ \text{m/s}^2$`],
+    ['calc', r`For the same graph (from $20\ \text{m/s}$ to rest in $4\ \text{s}$), how far does the object travel?`, r`$40\ \text{m}$`, [r`$80\ \text{m}$`, r`$20\ \text{m}$`, r`$5\ \text{m}$`], r`Area under the graph: $\tfrac12 \times 4 \times 20 = 40\ \text{m}$`],
+    ['calc', r`A car moves at a constant $25\ \text{m/s}$ for $4\ \text{s}$. What are its acceleration and displacement?`, r`$0\ \text{m/s}^2$ and $100\ \text{m}$`, [r`$6.25\ \text{m/s}^2$ and $100\ \text{m}$`, r`$0\ \text{m/s}^2$ and $29\ \text{m}$`, r`$25\ \text{m/s}^2$ and $100\ \text{m}$`]],
+    ['mc', 'An object starts from rest with constant acceleration. If the time doubles, its displacement:', 'becomes four times as large', ['doubles', 'halves', 'stays the same'], r`$\Delta x = \tfrac12 a\Delta t^2$, so doubling $\Delta t$ multiplies $\Delta x$ by 4.`],
+    ['mc', 'An object has a negative velocity and a positive acceleration. What is happening to it?', 'It is slowing down', ['It is speeding up', 'It is at rest', 'It moves at constant velocity'], 'Velocity and acceleration in opposite directions → slowing down.'],
+  ],
+  freefall: [
+    ['calc', r`A ball is thrown straight up at $9.81\ \text{m/s}$. What is its velocity $2\ \text{s}$ later?`, r`$-9.81\ \text{m/s}$ (moving down)`, [r`$0\ \text{m/s}$`, r`$+9.81\ \text{m/s}$`, r`$-19.62\ \text{m/s}$`], r`$v_f = v_i + g\Delta t = 9.81 - 9.81 \times 2 = -9.81\ \text{m/s}$`],
+    ['mc', 'A ball thrown straight up returns to the thrower’s hand after 4 s. How long did it take to reach the top?', '2 s', ['4 s', '1 s', '8 s'], 'Without air resistance, the trip up and the trip down take equal times.'],
+    ['mc', 'During the whole flight of a ball thrown straight up, which quantity stays constant?', 'Its acceleration', ['Its velocity', 'Its speed', 'Its height']],
+    ['calc', r`On the Moon, $g \approx 1.6\ \text{m/s}^2$. An object is dropped from rest. What is its speed after $5\ \text{s}$?`, r`$8\ \text{m/s}$`, [r`$49\ \text{m/s}$`, r`$3.1\ \text{m/s}$`, r`$0.32\ \text{m/s}$`], r`$v_f = g\Delta t = 1.6 \times 5 = 8\ \text{m/s}$`],
+    ['mc', 'Why does a feather fall more slowly than a hammer on Earth, but not on the Moon?', 'Air resistance slows the feather on Earth; the Moon has no air', ['Gravity pulls less on light objects', 'The Moon has no gravity', 'Heavier objects always have a larger acceleration']],
+    ['mc', 'From the top of a cliff, one ball is thrown straight up at 20 m/s and another straight down at 20 m/s. Ignoring air, how do their speeds compare when they hit the ground?', 'They are equal', ['The ball thrown down is faster', 'The ball thrown up is faster', 'It depends on their masses'], r`Both have the same initial speed, $g$ and $\Delta y$: $v_f^2 = v_i^2 + 2g\Delta y$ gives the same answer.`],
+  ],
+  vectors: [
+    ['mc', r`Two displacements of $5\ \text{m}$ and $3\ \text{m}$ are added. Which resultant is IMPOSSIBLE?`, r`$9\ \text{m}$`, [r`$2\ \text{m}$`, r`$5\ \text{m}$`, r`$8\ \text{m}$`], 'The resultant must lie between 5 − 3 = 2 m and 5 + 3 = 8 m.'],
+    ['mc', r`Which range contains every possible resultant of a $6\ \text{N}$ and an $8\ \text{N}$ force?`, r`From $2\ \text{N}$ to $14\ \text{N}$`, [r`From $0\ \text{N}$ to $14\ \text{N}$`, r`From $6\ \text{N}$ to $8\ \text{N}$`, r`From $10\ \text{N}$ to $14\ \text{N}$`]],
+    ['mc', 'Can two vectors add up to a resultant of zero?', 'Yes, if they have equal magnitudes and opposite directions', ['Never', 'Yes, if they are perpendicular', 'Only if both are zero']],
+    ['calc', r`A student walks $4\ \text{m}$ north, $3\ \text{m}$ east, then $4\ \text{m}$ south. What is the displacement?`, r`$3\ \text{m}$ east`, [r`$11\ \text{m}$`, r`$5\ \text{m}$ north-east`, r`$0\ \text{m}$`], 'The north and south parts cancel, leaving 3 m east.'],
+    ['mc', 'When vectors are added tip-to-tail, what happens if you change the order in which you add them?', 'The resultant stays the same', ['The resultant’s magnitude changes', 'The resultant’s direction changes', 'The method only works in one order']],
+  ],
+  vectorops: [
+    ['calc', r`A plane flies $120\ \text{km}$ north and then $50\ \text{km}$ east. What is the magnitude of its displacement?`, r`$130\ \text{km}$`, [r`$170\ \text{km}$`, r`$70\ \text{km}$`, r`$110\ \text{km}$`], r`$\sqrt{120^2 + 50^2} = \sqrt{16900} = 130\ \text{km}$`],
+    ['calc', r`A hiker walks $7\ \text{km}$ east, $3\ \text{km}$ west, then $3\ \text{km}$ north. What is the magnitude of the displacement?`, r`$5\ \text{km}$`, [r`$13\ \text{km}$`, r`$7\ \text{km}$`, r`$4\ \text{km}$`], r`Net: $4\ \text{km}$ east and $3\ \text{km}$ north, so $\sqrt{4^2 + 3^2} = 5\ \text{km}$`],
+    ['calc', r`A force of $20\ \text{N}$ acts at $60^\circ$ above the horizontal. What is its horizontal component? ($\cos 60^\circ = 0.5$)`, r`$10\ \text{N}$`, [r`$17.3\ \text{N}$`, r`$20\ \text{N}$`, r`$40\ \text{N}$`], r`$F_x = F\cos\theta = 20 \times 0.5 = 10\ \text{N}$`],
+    ['mc', r`A vector has components $6\ \text{m}$ east and $6\ \text{m}$ north. What is its direction?`, r`$45^\circ$ north of east`, [r`$60^\circ$ north of east`, r`$30^\circ$ north of east`, 'Due north'], r`$\theta = \tan^{-1}(6/6) = \tan^{-1}(1) = 45^\circ$`],
+    ['mc', 'A vector’s x-component is zero. Which way does the vector point?', 'Along the y-axis', ['Along the x-axis', 'At 45° to both axes', 'It must be a zero vector']],
+    ['calc', r`Find the resultant of $5\ \text{N}$ east, $5\ \text{N}$ north and $5\ \text{N}$ west.`, r`$5\ \text{N}$ north`, [r`$15\ \text{N}$ north`, r`$0\ \text{N}$`, r`$7.1\ \text{N}$ north-east`], 'East and west cancel, leaving 5 N north.'],
+  ],
+  force: [
+    ['mc', 'Which of these is NOT a force?', 'Mass', ['Weight', 'Friction', 'Tension'], 'Mass is an amount of matter (kg), not a push or pull.'],
+    ['mc', 'Which pair are BOTH field forces?', 'Gravitational force and electric force', ['Friction and magnetic force', 'Tension and gravitational force', 'Normal force and electric force']],
+    ['mc', 'A ball rolling on grass slows down and stops. What stopped it?', 'The friction force from the grass', ['Its inertia', 'Gravity pulling it backward', 'The normal force'], 'Inertia is not a force — it would keep the ball moving.'],
+    ['mc', 'How many forces appear in the free-body diagram of a book resting on a table?', 'Two: weight and the normal force', ['One: weight', 'Three: weight, normal force and friction', 'None, because it is not moving']],
+    ['mc', 'A box is pushed across a rough floor at constant speed. Which forces act on it?', 'Weight, normal force, the push and friction', ['Only the push and friction', 'Only weight and the push', 'Weight, normal force and the push']],
+    ['mc', 'A force acting on an object can NOT directly change the object’s:', 'mass', ['speed', 'direction of motion', 'shape']],
+  ],
+  firstlaw: [
+    ['mc', 'A spacecraft far from any planet moves at 1000 m/s with its engines off. What happens next?', 'It keeps moving at 1000 m/s in a straight line', ['It slowly comes to a stop', 'It speeds up', 'It starts moving in a circle'], 'No net force → no change in velocity (Newton’s first law).'],
+    ['mc', 'A lamp hangs at rest from the ceiling by a cord. Which is true?', 'The tension in the cord equals the lamp’s weight', ['The tension is greater than the weight', 'There are no forces on the lamp', 'Only gravity acts on the lamp']],
+    ['mc', 'A tablecloth is pulled out quickly and the dishes stay on the table. Why?', 'The dishes’ inertia keeps them at rest', ['The dishes are too heavy for friction', 'Gravity becomes stronger', 'Air pressure holds the dishes down']],
+    ['mc', 'A lift moves upward at a constant speed. How does the cable tension compare with the lift’s weight?', 'They are equal', ['Tension is greater', 'Tension is smaller', 'The tension is zero'], 'Constant velocity → equilibrium → net force zero.'],
+    ['calc', r`Forces of $20\ \text{N}$ east, $5\ \text{N}$ west and $15\ \text{N}$ west act on a box. What is the net force?`, r`$0\ \text{N}$ (equilibrium)`, [r`$40\ \text{N}$ east`, r`$10\ \text{N}$ east`, r`$30\ \text{N}$ west`], r`$20 - 5 - 15 = 0\ \text{N}$`],
+    ['mc', 'Which has more inertia: a 2 kg rock on Earth or the same 2 kg rock on the Moon?', 'They have the same inertia', ['The rock on Earth', 'The rock on the Moon', 'Neither has any inertia'], 'Inertia depends on mass, which does not change with location.'],
+  ],
+  laws: [
+    ['calc', r`A $1000\ \text{kg}$ car has a driving force of $3000\ \text{N}$ and friction of $1000\ \text{N}$. What is its acceleration?`, r`$2\ \text{m/s}^2$`, [r`$3\ \text{m/s}^2$`, r`$4\ \text{m/s}^2$`, r`$1\ \text{m/s}^2$`], r`$a = \dfrac{3000 - 1000}{1000} = 2\ \text{m/s}^2$`],
+    ['calc', r`A net force gives a $2\ \text{kg}$ cart an acceleration of $6\ \text{m/s}^2$. What acceleration does the same force give a $3\ \text{kg}$ cart?`, r`$4\ \text{m/s}^2$`, [r`$9\ \text{m/s}^2$`, r`$6\ \text{m/s}^2$`, r`$2\ \text{m/s}^2$`], r`$F = 2 \times 6 = 12\ \text{N}$, so $a = 12 \div 3 = 4\ \text{m/s}^2$`],
+    ['mc', r`The Earth pulls an apple down with a force of $2\ \text{N}$. What force does the apple exert on the Earth?`, r`$2\ \text{N}$ upward`, ['No force at all', r`Much less than $2\ \text{N}$`, r`$2\ \text{N}$ downward`], 'Newton’s third law also applies to field forces.'],
+    ['mc', 'If the apple pulls the Earth with the same force, why don’t we see the Earth move toward the apple?', 'The Earth’s enormous mass gives it a tiny acceleration', ['The forces cancel out', 'The Earth is fixed in place', 'Gravity only acts on small objects']],
+    ['mc', 'How does a rocket accelerate in empty space?', 'It pushes exhaust gas backward, and the gas pushes the rocket forward', ['It pushes against the air behind it', 'Gravity pulls it forward', 'Its inertia pushes it forward']],
+    ['calc', r`A $5\ \text{kg}$ cart starts from rest. A net force of $10\ \text{N}$ acts on it for $3\ \text{s}$. What is its final speed?`, r`$6\ \text{m/s}$`, [r`$30\ \text{m/s}$`, r`$15\ \text{m/s}$`, r`$2\ \text{m/s}$`], r`$a = 10 \div 5 = 2\ \text{m/s}^2$, $v_f = 0 + 2 \times 3 = 6\ \text{m/s}$`],
+    ['mc', 'An object’s mass is halved while the net force on it stays the same. Its acceleration:', 'doubles', ['halves', 'stays the same', 'becomes four times larger']],
+  ],
+  everyday: [
+    ['mc', r`A $60\ \text{kg}$ astronaut goes to the Moon ($g$ is about $\tfrac16$ of Earth’s). What are her mass and weight there?`, r`Mass $60\ \text{kg}$, weight about $98\ \text{N}$`, [r`Mass $10\ \text{kg}$, weight about $98\ \text{N}$`, r`Mass $60\ \text{kg}$, weight about $589\ \text{N}$`, r`Mass $10\ \text{kg}$, weight about $589\ \text{N}$`], r`Mass does not change. Earth weight $= 60 \times 9.81 \approx 589\ \text{N}$; on the Moon about $589 \div 6 \approx 98\ \text{N}$.`],
+    ['calc', r`A $10\ \text{kg}$ box on a horizontal floor needs a $49\ \text{N}$ push to start moving. What is $\mu_s$? ($g = 9.81\ \text{m/s}^2$)`, r`$0.5$`, [r`$4.9$`, r`$0.2$`, r`$2$`], r`$F_N = mg = 98.1\ \text{N}$, so $\mu_s = 49 \div 98.1 \approx 0.5$`],
+    ['calc', r`A $20\ \text{kg}$ box slides on a horizontal floor with $\mu_k = 0.3$. What force keeps it moving at constant speed? ($g = 9.81\ \text{m/s}^2$)`, r`$58.9\ \text{N}$`, [r`$6\ \text{N}$`, r`$196\ \text{N}$`, r`$654\ \text{N}$`], r`$F_N = 20 \times 9.81 = 196.2\ \text{N}$; $F_k = 0.3 \times 196.2 \approx 58.9\ \text{N}$`],
+    ['mc', r`You push a box with $30\ \text{N}$ and it does not move. The maximum static friction is $50\ \text{N}$. What is the friction force right now?`, r`$30\ \text{N}$`, [r`$50\ \text{N}$`, r`$0\ \text{N}$`, r`$80\ \text{N}$`], 'Static friction only matches the applied force, up to its maximum.'],
+    ['mc', 'A box rests on a tilted ramp. How does the normal force compare with the box’s weight?', 'It is smaller than the weight', ['It is equal to the weight', 'It is greater than the weight', 'It is zero'], 'The normal force is perpendicular to the ramp, so it only balances part of the weight.'],
+    ['calc', r`A $100\ \text{N}$ push acts on a $20\ \text{kg}$ box; kinetic friction is $60\ \text{N}$. What is the box’s acceleration?`, r`$2\ \text{m/s}^2$`, [r`$5\ \text{m/s}^2$`, r`$3\ \text{m/s}^2$`, r`$8\ \text{m/s}^2$`], r`$a = \dfrac{100 - 60}{20} = 2\ \text{m/s}^2$`],
+    ['mc', 'Which change would INCREASE the friction between a box and the floor?', 'Putting extra mass in the box', ['Pushing the box faster', 'Adding a lubricant', 'Nothing can change friction'], 'More mass → larger normal force → larger friction.'],
+  ],
+};
+for (const [cat, rows] of Object.entries(HARD_EXTRA)) BANK[cat as CategoryId].hard.push(...rows);
+
 export const BUILT_IN_QUESTIONS: Question[] = Object.entries(BANK).flatMap(([cat, byDiff]) =>
   (Object.entries(byDiff) as [Difficulty, Row[]][]).flatMap(([difficulty, rows]) =>
     rows.map(([type, text, answer, wrong, explanation], i) => ({

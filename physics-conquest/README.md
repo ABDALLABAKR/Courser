@@ -104,7 +104,7 @@ so a second click can never score twice.
 
 ## Questions
 
-There are 142 built-in multiple-choice questions written from **Grade 11 Physics** (Mr. Wrya Jaleel Hatim, Zhyar High
+There are 197 built-in multiple-choice questions (98 of them hard) written from **Grade 11 Physics** (Mr. Wrya Jaleel Hatim, Zhyar High
 School), covering Chapter 1 to Chapter 3 up to page 116. Projectile Motion (2-3) and Relative Motion (2-4) are left out.
 The categories are the book's sections:
 
