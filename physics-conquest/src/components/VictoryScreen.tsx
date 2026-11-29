@@ -108,8 +108,8 @@ export function VictoryScreen({ s }: { s: GameState }) {
             <div className="h-[440px] p-3"><GameMap state={s} mode={{ neutral: [], attack: [], pick: [], teamColor: null }} selected={null} interactive={false} showLabels={false} compact /></div>
           </motion.div>
           <motion.div initial={{ x: 80, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 1.8 }} className="panel flex flex-1 flex-col rounded-3xl p-6">
-            <div className="grid grid-cols-[96px_1fr_150px_120px_210px_90px] gap-3 px-3 font-display text-[19px] font-semibold tracking-[0.15em] text-slate-400">
-              <div>RANK</div><div>TEAM</div><div className="text-right">TERRITORIES</div><div className="text-right">CORRECT</div><div>ACCURACY</div><div className="text-right">HARD ✓</div>
+            <div className="grid grid-cols-[96px_1fr_150px_120px_210px_100px] gap-3 px-3 font-display text-[19px] font-semibold tracking-[0.15em] text-slate-400">
+              <div>RANK</div><div>TEAM</div><div className="text-right">TERRITORIES</div><div className="text-right">CORRECT</div><div>ACCURACY</div><div className="text-right">HARD</div>
             </div>
             <div className="mt-2 flex flex-col gap-2.5">
               {rows.map((r, i) => {
@@ -117,7 +117,7 @@ export function VictoryScreen({ s }: { s: GameState }) {
                 const tc = TEAM_COLORS[id];
                 return (
                   <motion.div key={id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 2 + i * 0.15 }}
-                    className="grid grid-cols-[96px_1fr_150px_120px_210px_90px] items-center gap-3 rounded-2xl px-3 py-3"
+                    className="grid grid-cols-[96px_1fr_150px_120px_210px_100px] items-center gap-3 rounded-2xl px-3 py-3"
                     style={{ background: i === 0 ? `linear-gradient(90deg, ${tc.main}44, transparent)` : 'rgba(255,255,255,0.03)', border: `1px solid ${i === 0 ? tc.main : 'rgba(255,255,255,0.06)'}` }}>
                     <div className="font-display text-[44px] font-bold" style={{ color: i === 0 ? '#facc15' : '#cbd5e1' }}>{['1st', '2nd', '3rd', '4th'][i]}</div>
                     <div className="truncate font-display text-[34px] font-bold uppercase" style={{ color: tc.light }}>{r.team}</div>

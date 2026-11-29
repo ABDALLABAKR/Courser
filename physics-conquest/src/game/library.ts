@@ -48,6 +48,15 @@ channel?.addEventListener('message', () => {
   listeners.forEach((l) => l());
 });
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY) return;
+    data = load();
+    merged = compute();
+    listeners.forEach((l) => l());
+  });
+}
+
 export const getQuestions = () => merged;
 export const getQuestion = (id: string) => merged.find((q) => q.id === id) ?? BUILT_IN_QUESTIONS.find((q) => q.id === id) ?? data.custom.find((q) => q.id === id);
 

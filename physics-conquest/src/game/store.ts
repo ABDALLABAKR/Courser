@@ -65,6 +65,20 @@ channel?.addEventListener('message', (e: MessageEvent<{ state: GameState; histor
   emit();
 });
 
+// Fallback sync for browsers/origins without BroadcastChannel (e.g. some file:// setups).
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY || !e.newValue) return;
+    try {
+      const next = JSON.parse(e.newValue) as GameState;
+      if (JSON.stringify(next) === JSON.stringify(state)) return;
+      state = next;
+      history = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
+      emit();
+    } catch { /* ignore */ }
+  });
+}
+
 export function dispatch(action: Action) {
   const next = reduce(state, action, { now: Date.now(), questions: getQuestions() });
   if (next === state) return;
