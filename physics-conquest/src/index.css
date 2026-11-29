@@ -17,6 +17,8 @@
 }
 
 html, body, #root { height: 100%; }
+/* Smartboards: no double-tap zoom or accidental pinch-zoom of the whole page. */
+html, body { touch-action: manipulation; overscroll-behavior: none; }
 :root { color-scheme: dark; }
 .compact .kbd { display: none; }
 body {

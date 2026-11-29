@@ -92,7 +92,7 @@ export function TeacherControls({ s, consoleMode, onEditor, onClose, onFullscree
             <B disabled={!canUndo} onClick={undo} title="Ctrl+Z">↶ Undo last action</B>
             {s.phase === 'playing' && <B onClick={() => dispatch({ type: 'SKIP_TURN', sid })}>⏭ Skip / end turn</B>}
             {s.phase === 'playing' && st.kind === 'select' && <B onClick={() => dispatch({ type: 'TRIGGER_STORM' })}>⛈ Misconception storm now</B>}
-            {s.phase === 'playing' && <B onClick={() => void askConfirm('Start the final round (Golden Questions) now?', { ok: 'Start final round' }).then((ok) => ok && dispatch({ type: 'START_FINAL' }))}>★ Start final round</B>}
+            {s.phase === 'playing' && !s.endRequested && <B onClick={() => void askConfirm('End the main competition now? The current round is finished first (equal turns), then the Golden Questions start.', { ok: 'Start final round' }).then((ok) => ok && dispatch({ type: 'START_FINAL' }))}>★ Start final round</B>}
             {live && <B tone="bad" onClick={() => void askConfirm('End the competition now and show results?', { ok: 'End competition', danger: true }).then((ok) => ok && dispatch({ type: 'END_GAME' }))}>■ End competition</B>}
             <B onClick={() => dispatch({ type: 'TOGGLE_SOUND' })}>{s.settings.sound ? '🔊 Sound on' : '🔇 Sound off'}</B>
             {onFullscreen && <B onClick={onFullscreen}>⛶ Full screen</B>}
@@ -116,7 +116,7 @@ export function TeacherControls({ s, consoleMode, onEditor, onClose, onFullscree
                   className="btn w-full py-1 text-[14px] text-emerald-200"
                   onPointerDown={() => setPeek(true)} onPointerUp={() => setPeek(false)} onPointerLeave={() => setPeek(false)}
                 >
-                  👁 Hold to peek at the answer (only you)
+                  👁 Hold to peek at the answer (it shows on this screen)
                 </button>
               )}
             </div>

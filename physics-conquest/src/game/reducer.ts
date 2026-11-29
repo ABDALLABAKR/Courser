@@ -352,6 +352,13 @@ function advance(s: GameState, ctx: Ctx): GameState {
 function endTurn(s: GameState, ctx: Ctx): GameState {
   let n: GameState = { ...s, queue: [], afterQueue: 'endTurn' };
   const cur = n.currentTeam;
+  // Count the turn that just ended first (extra turns are bonus turns and never count),
+  // so every team always gets the same number of regular turns.
+  if (!n.inExtraTurn) {
+    const regularTurns = n.regularTurns + 1;
+    n = { ...n, regularTurns, turnsByTeam: n.turnsByTeam.map((v, i) => (i === cur ? v + 1 : v)) };
+    n = { ...n, territories: n.territories.map((t) => (t.shieldUntil != null && t.shieldUntil <= regularTurns ? { ...t, shieldUntil: null } : t)) };
+  }
   if (n.teams[cur].extraTurns > 0) {
     n = updTeam(n, cur, (t) => ({ extraTurns: t.extraTurns - 1 }));
     n = { ...n, inExtraTurn: true };
@@ -359,11 +366,8 @@ function endTurn(s: GameState, ctx: Ctx): GameState {
     n = toast(n, `${teamName(n, cur)} — EXTRA TURN!`, 'info', cur);
     return sound(setStage(n, { kind: 'select' }), 'powerup');
   }
-  const regularTurns = n.inExtraTurn ? n.regularTurns : n.regularTurns + 1;
-  const turnsByTeam = n.inExtraTurn ? n.turnsByTeam : n.turnsByTeam.map((v, i) => (i === cur ? v + 1 : v));
-  n = { ...n, regularTurns, turnsByTeam, inExtraTurn: false };
-  // expire shields
-  n = { ...n, territories: n.territories.map((t) => (t.shieldUntil != null && t.shieldUntil <= regularTurns ? { ...t, shieldUntil: null } : t)) };
+  const regularTurns = n.regularTurns;
+  n = { ...n, inExtraTurn: false };
   const next = (cur + 1) % 4;
   if (next === 0 && n.endRequested) return startFinal(n, ctx);
   n = { ...n, currentTeam: next };
@@ -778,8 +782,9 @@ function reduceInner(s: GameState, a: Action, ctx: Ctx): GameState {
       return sound(toast(n, 'Time is up! Finishing this round…', 'info'), 'timeup');
     }
     case 'START_FINAL':
-      if (s.phase !== 'playing') return s;
-      return startFinal(s, ctx);
+      // Same as the clock running out: finish the current round first so every team has equal turns.
+      if (s.phase !== 'playing' || s.endRequested) return s;
+      return reduceInner(s, { type: 'MAIN_TIME_UP' }, ctx);
     case 'TRIGGER_STORM':
       if (s.phase !== 'playing' || st.kind !== 'select') return s;
       return startStorm(s, ctx);

@@ -81,8 +81,28 @@ function useSoundFx(s: GameState) {
   }, []);
 }
 
+/** Keeps a smartboard / laptop screen awake while a game is running (where the browser allows it). */
+function useWakeLock(active: boolean) {
+  useEffect(() => {
+    if (!active || !('wakeLock' in navigator)) return;
+    let lock: { release: () => Promise<void> } | null = null;
+    let cancelled = false;
+    const request = () => {
+      (navigator as Navigator & { wakeLock: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock
+        .request('screen')
+        .then((l) => { if (cancelled) void l.release(); else lock = l; })
+        .catch(() => {});
+    };
+    request();
+    const onVisible = () => document.visibilityState === 'visible' && request();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', onVisible); void lock?.release().catch(() => {}); };
+  }, [active]);
+}
+
 function Display() {
   const s = useGame();
+  useWakeLock(s.phase !== 'setup' && s.phase !== 'results');
   const [panel, setPanel] = useState(false);
   const [editor, setEditor] = useState(false);
   const [help, setHelp] = useState(false);
