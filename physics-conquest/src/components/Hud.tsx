@@ -31,7 +31,7 @@ export function TopBar({ s, onTeacher, onFullscreen }: { s: GameState; onTeacher
   const team = s.teams[s.currentTeam];
   const color = TEAM_COLORS[s.currentTeam];
   const isFinal = s.phase === 'final';
-  const clock = isFinal ? s.finalClock : s.mainClock;
+  const clock = s.mainClock;
   const rem = remaining(clock, now);
   const frac = clock.durationMs ? rem / clock.durationMs : 0;
   const round = Math.floor(s.regularTurns / 4) + 1;
@@ -46,18 +46,18 @@ export function TopBar({ s, onTeacher, onFullscreen }: { s: GameState; onTeacher
       <div className="absolute left-1/2 top-[12px] -translate-x-1/2">
         <AnimatePresence mode="wait">
           <motion.div
-            key={isFinal ? 'final' : `${s.currentTeam}-${s.inExtraTurn}`}
+            key={isFinal ? `final-${s.currentTeam}` : `${s.currentTeam}-${s.inExtraTurn}`}
             initial={{ y: -20, opacity: 0, scale: 0.9 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 20, opacity: 0 }}
             className="flex items-center gap-5 rounded-2xl px-8 py-2"
             style={{
-              background: isFinal ? 'linear-gradient(90deg,#4c1d95,#9d174d)' : `linear-gradient(90deg, ${color.dark}, ${color.main}cc)`,
-              boxShadow: `0 0 40px ${isFinal ? 'rgba(217,70,239,.5)' : color.glow}`,
+              background: isFinal ? 'linear-gradient(90deg,#92400e,#d97706)' : `linear-gradient(90deg, ${color.dark}, ${color.main}cc)`,
+              boxShadow: `0 0 40px ${isFinal ? 'rgba(245,158,11,.5)' : color.glow}`,
             }}
           >
             {isFinal ? (
-              <div className="font-display text-[36px] font-bold leading-tight tracking-widest text-white">⚡ FINAL SHOWDOWN</div>
+              <div className="font-display text-[36px] font-bold uppercase leading-tight tracking-wider text-white">★ {s.tie ? 'Sudden death' : 'Golden question'} · {team.name}</div>
             ) : (
               <>
                 <div className="h-5 w-5 rounded-full bg-white shadow-[0_0_14px_white] pulse-op" />
@@ -68,15 +68,15 @@ export function TopBar({ s, onTeacher, onFullscreen }: { s: GameState; onTeacher
           </motion.div>
         </AnimatePresence>
         <div className="mt-2 text-center font-display text-[19px] font-semibold tracking-[0.18em] text-slate-300/80">
-          {isFinal ? 'ALL TEAMS COMPETE' : (
-            <>ROUND {round} · TURN {s.regularTurns + 1}{toShowdown != null && <> · <span className="text-fuchsia-300">SHOWDOWN IN {toShowdown}</span></>}{s.endRequested && <span className="text-amber-300"> · FINAL ROUND</span>}</>
+          {isFinal ? (s.tie ? 'TIED TEAMS ANSWER IN TURN' : `FINAL ROUND · ${s.goldenQueue.length} TEAM${s.goldenQueue.length === 1 ? '' : 'S'} STILL TO ANSWER`) : (
+            <>ROUND {round} · TURN {s.regularTurns + 1}{toShowdown != null && <> · <span className="text-violet-300">STORM IN {toShowdown}</span></>}{s.endRequested && <span className="text-amber-300"> · FINAL ROUND</span>}</>
           )}
         </div>
       </div>
       {/* Clock + controls */}
       <div className="flex items-center gap-5">
         <div className="text-right">
-          <div className="font-display text-[15px] font-semibold tracking-[0.25em] text-slate-400">{isFinal ? 'FINAL SHOWDOWN' : 'COMPETITION TIME'}</div>
+          <div className="font-display text-[15px] font-semibold tracking-[0.25em] text-slate-400">{isFinal ? 'FINAL ROUND' : 'COMPETITION TIME'}</div>
           <div className={`font-mono text-[50px] font-bold leading-none tabular-nums ${low ? 'text-rose-400' : 'text-white'} ${s.paused ? 'opacity-50' : ''}`}>
             {fmt(rem)}
           </div>

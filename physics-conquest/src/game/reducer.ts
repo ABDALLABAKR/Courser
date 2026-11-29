@@ -14,13 +14,13 @@ export const DEFAULT_SETTINGS: Settings = {
   mainMinutes: 30,
   setupMinutes: 5,
   finalMinutes: 3,
-  showdownEvery: 8,
+  showdownEvery: 8, // turns between Misconception Storms
   times: { easy: 15, moderate: 30, hard: 45 },
-  specialCount: 8,
+  specialCount: 10,
 };
 
 export const ENERGY_COST = { time: 2, replace: 3, shield: 4, extraTurn: 5 } as const;
-export const SHOWDOWN_TIME = 60;
+export const STORM_ENERGY = 2;
 const SPECIAL_POOL: SpecialType[] = [
   'doubleCapture', 'forceField', 'timeBonus', 'energyBoost', 'secondChance', 'extraTurn', 'mystery', 'mystery',
   'timeBonus', 'energyBoost', 'secondChance', 'forceField',
@@ -29,7 +29,7 @@ const MYSTERY_POOL: SpecialType[] = ['doubleCapture', 'forceField', 'timeBonus',
 
 export const SPECIAL_INFO: Record<SpecialType, { title: string; text: string; icon: string }> = {
   doubleCapture: { title: 'Double Capture', text: 'Capture one additional adjacent neutral territory now!', icon: '⧉' },
-  forceField: { title: 'Force Field', text: 'Gain a Force Field: protect one territory from attack for one round.', icon: '⬡' },
+  forceField: { title: 'Force Field', text: 'Gain a Force Field: protect one territory from attacks and storms for one round.', icon: '⬡' },
   timeBonus: { title: 'Time Bonus', text: '+15 seconds on your next question.', icon: '⧗' },
   energyBoost: { title: 'Energy Boost', text: '+3 energy points!', icon: '⚡' },
   secondChance: { title: 'Second Chance', text: 'Gain a Second Chance: retry with a new question after a wrong answer.', icon: '↻' },
@@ -46,10 +46,7 @@ export type Action =
   | { type: 'RESUME' }
   | { type: 'SELECT_TERRITORY'; id: number; sid: number }
   | { type: 'CANCEL'; sid: number }
-  | { type: 'CHOOSE_DIFFICULTY'; difficulty: Difficulty; sid: number }
-  | { type: 'MARK'; correct: boolean; sid: number }
-  | { type: 'CHALLENGE_RESULT'; winner: 'challenger' | 'defender' | 'none'; sid: number }
-  | { type: 'GROUP_RESULT'; team: number | null; sid: number }
+  | { type: 'MARK'; correct: boolean; sid: number } // teacher override
   | { type: 'ANSWER'; team: number; choice: string; sid: number }
   | { type: 'TIME_UP'; sid: number }
   | { type: 'CONTINUE'; sid: number }
@@ -70,12 +67,11 @@ export type Action =
   | { type: 'ADJUST_POWERUP'; team: number; key: 'forceFields' | 'secondChances' | 'extraTurns'; delta: number }
   | { type: 'SET_TEAM_NAME'; team: number; name: string }
   | { type: 'MAIN_TIME_UP' }
-  | { type: 'FINAL_TIME_UP' }
   | { type: 'START_FINAL' }
   | { type: 'END_GAME' }
   | { type: 'TOGGLE_SOUND' }
   | { type: 'TOGGLE_MAP_EDIT' }
-  | { type: 'TRIGGER_SHOWDOWN' }
+  | { type: 'TRIGGER_STORM' }
   | { type: 'RESET' }
   | { type: 'NEW_GAME_SAME_SETTINGS' };
 
@@ -111,8 +107,9 @@ export function createInitialState(settings: Settings = DEFAULT_SETTINGS): GameS
     mainClock: idleTimer(),
     finalClock: idleTimer(),
     endRequested: false,
-    showdownsHeld: 0,
-    pendingShowdown: false,
+    stormsHeld: 0,
+    goldenQueue: [],
+    tie: null,
     winner: null,
     ranking: [0, 1, 2, 3],
     log: [],
@@ -120,7 +117,6 @@ export function createInitialState(settings: Settings = DEFAULT_SETTINGS): GameS
     lastCapture: null,
     queue: [],
     afterQueue: 'endTurn',
-    finalOver: false,
     toast: null,
     fx: { id: 0, sounds: [] },
   };
@@ -151,6 +147,8 @@ export function freshTerritories(specialCount: number, rand: () => number): Terr
 
 const teamName = (s: GameState, i: number | null) => (i == null ? 'Nobody' : s.teams[i].name);
 const tName = (id: number) => WORLD.territories[id].name;
+/** The question difficulty of a territory is fixed by its position on the map. */
+export const territoryDifficulty = (id: number): Difficulty => WORLD.territories[id].difficulty;
 
 function log(s: GameState, text: string, team: number | null = null): GameState {
   return { ...s, log: [{ t: Date.now(), text, team }, ...s.log].slice(0, 80) };
@@ -200,9 +198,8 @@ export function pickCandidates(s: GameState, reason: PickReason, team: number, a
       return anchor == null ? [] : WORLD.territories[anchor].neighbors.filter((n) => s.territories[n].owner == null);
     case 'doubleCapture':
       return ids.filter((i) => s.territories[i].owner == null && borders(s, i, team));
-    case 'showdown':
-      return ids.filter((i) => s.territories[i].owner == null);
-    case 'final': {
+    case 'golden': {
+      // Golden Question: any neutral territory; if none are left, any unprotected enemy territory.
       const neutral = ids.filter((i) => s.territories[i].owner == null);
       if (neutral.length) return neutral;
       return ids.filter((i) => {
@@ -247,55 +244,39 @@ export function drawQuestion(s: GameState, ctx: Ctx, difficulty: Difficulty, exc
 /** A question can be marked automatically when the correct answer is one of at least two options. */
 export const isAutoMarkable = (q: Question) => (q.options?.length ?? 0) >= 2 && q.options!.includes(q.answer);
 
-function answerOrder(mode: QuestionMode, team: number, defender: number | null, contenders?: number[]): number[] {
-  if (mode === 'claim') return [team];
-  if (mode === 'challenge') return defender != null ? [team, defender] : [team];
-  if (mode === 'tiebreak') return contenders ?? [];
-  return [0, 1, 2, 3];
-}
-
 function displayOptions(q: Question, ctx: Ctx): string[] {
   const opts = q.options ?? [];
   if (q.type === 'tf') return opts;
   return shuffle(opts, ctx.rand ?? Math.random);
 }
 
-/** Who won, computed from the teams' tapped answers. Fastest correct answer wins multi-team questions. */
-export function autoOutcome(st: QuestionStage, answer: string): { correct: number[]; winner: number | null } {
-  const right = st.answers.filter((a) => a.choice === answer).sort((a, b) => a.ms - b.ms);
-  const correct = right.map((a) => a.team);
-  if (st.mode === 'challenge') {
-    // tie on time goes to the defender
-    if (!right.length) return { correct, winner: null };
-    if (right.length > 1 && right[0].ms === right[1].ms) return { correct, winner: st.defender };
-    return { correct, winner: right[0].team };
-  }
-  return { correct, winner: right.length ? right[0].team : null };
+/** Was the team's tapped answer correct? */
+export function answeredCorrectly(st: QuestionStage, answer: string): boolean {
+  return st.answers.some((a) => a.choice === answer);
 }
 
-function finishAnswering(s: GameState, st: QuestionStage, now: number, answers = st.answers, ctx?: Ctx): GameState {
+function finishAnswering(s: GameState, st: QuestionStage, now: number, answers: QuestionStage['answers'], ctx: Ctx): GameState {
   const all = st.order.map((t) => answers.find((a) => a.team === t) ?? { team: t, choice: null, ms: elapsed(st.timer, now) });
   const next: QuestionStage = { ...st, answers: all, step: 'result', revealed: true, timer: pauseTimer(st.timer, now) };
-  const q = ctx?.questions.find((x) => x.id === st.questionId);
-  const anyRight = q ? all.some((a) => a.choice === q.answer) : false;
-  return sound(setStage(s, next), st.mode === 'claim' ? (anyRight ? 'correct' : 'wrong') : 'reveal');
+  const q = ctx.questions.find((x) => x.id === st.questionId);
+  const right = q ? all.some((a) => a.choice === q.answer) : false;
+  return sound(setStage(s, next), right ? 'correct' : 'wrong');
 }
 
-function questionSeconds(s: GameState, q: Question, mode: QuestionMode): number {
+function questionSeconds(s: GameState, q: Question): number {
   if (q.timeLimit && q.timeLimit > 0) return q.timeLimit;
-  if (mode === 'showdown' || mode === 'final' || mode === 'tiebreak') return Math.max(SHOWDOWN_TIME, s.settings.times[q.difficulty]);
   return s.settings.times[q.difficulty];
 }
 
 function startQuestion(
   s: GameState, ctx: Ctx, mode: QuestionMode, difficulty: Difficulty,
-  opts: { team: number; defender?: number | null; target?: number | null; secondChanceUsed?: boolean; contenders?: number[]; exclude?: string[] },
+  opts: { team: number; defender?: number | null; target?: number | null; secondChanceUsed?: boolean; exclude?: string[] },
 ): GameState {
   const drawn = drawQuestion(s, ctx, difficulty, opts.exclude);
   let n = drawn.s;
   if (!drawn.q) return toast(n, 'No questions available — enable more categories or add questions.', 'bad');
-  let secs = questionSeconds(n, drawn.q, mode);
-  if (mode === 'claim' || mode === 'challenge') {
+  let secs = questionSeconds(n, drawn.q);
+  if (mode === 'claim' || mode === 'attack' || mode === 'defend') {
     const bonus = n.teams[opts.team].timeBonus;
     if (bonus) {
       secs += bonus;
@@ -313,9 +294,8 @@ function startQuestion(
     timer: newTimer(secs, ctx.now, !n.paused),
     revealed: false,
     secondChanceUsed: opts.secondChanceUsed ?? false,
-    contenders: opts.contenders,
     options: displayOptions(drawn.q, ctx),
-    order: answerOrder(mode, opts.team, opts.defender ?? null, opts.contenders),
+    order: [opts.team],
     answers: [],
     step: 'answering',
   };
@@ -364,7 +344,7 @@ function advance(s: GameState, ctx: Ctx): GameState {
   }
   switch (n.afterQueue) {
     case 'select': return setStage(n, { kind: 'select' });
-    case 'finalNext': return nextFinal(n, ctx);
+    case 'goldenNext': return nextGolden(n, ctx);
     default: return endTurn(n, ctx);
   }
 }
@@ -388,21 +368,52 @@ function endTurn(s: GameState, ctx: Ctx): GameState {
   if (next === 0 && n.endRequested) return startFinal(n, ctx);
   n = { ...n, currentTeam: next };
   if (n.settings.showdownEvery > 0 && regularTurns > 0 && regularTurns % n.settings.showdownEvery === 0) {
-    return sound(setStage(n, { kind: 'showdownIntro', final: false }), 'showdown');
+    return startStorm(n, ctx);
   }
   return sound(setStage(n, { kind: 'select' }), 'turn');
 }
 
-function startFinal(s: GameState, ctx: Ctx): GameState {
-  let n: GameState = { ...s, phase: 'final', queue: [], afterQueue: 'finalNext', finalOver: false, endRequested: true };
-  n = { ...n, mainClock: pauseTimer(n.mainClock, ctx.now), finalClock: newTimer(n.settings.finalMinutes * 60, ctx.now, !n.paused) };
-  n = log(n, 'FINAL PHYSICS SHOWDOWN begins!');
-  return sound(setStage(n, { kind: 'showdownIntro', final: true }), 'showdown');
+/* ───── Misconception Storm: strikes the leading team; answer correctly or lose a territory ───── */
+
+export function stormTarget(s: GameState, ctx: Ctx): { team: number; territory: number } | null {
+  const rand = ctx.rand ?? Math.random;
+  for (const team of standings(s)) {
+    const mine = s.territories
+      .map((t, id) => ({ t, id }))
+      .filter(({ t, id }) => t.owner === team && !t.capital && !isShielded(s, id))
+      .map(({ id }) => id);
+    if (!mine.length) continue;
+    // prefer border territories (next to land that isn't theirs)
+    const exposed = mine.filter((id) => WORLD.territories[id].neighbors.some((nb) => s.territories[nb].owner !== team));
+    const pool = exposed.length ? exposed : mine;
+    return { team, territory: pool[Math.floor(rand() * pool.length)] };
+  }
+  return null;
 }
 
-function nextFinal(s: GameState, ctx: Ctx): GameState {
-  if (s.finalOver || remaining(s.finalClock, ctx.now) <= 0) return finishGame(s, ctx);
-  return startQuestion({ ...s, afterQueue: 'finalNext' }, ctx, 'final', 'hard', { team: s.currentTeam });
+function startStorm(s: GameState, ctx: Ctx): GameState {
+  const target = stormTarget(s, ctx);
+  if (!target) return sound(setStage(s, { kind: 'select' }), 'turn');
+  let n = { ...s, stormsHeld: s.stormsHeld + 1 };
+  n = log(n, `A Misconception Storm strikes ${teamName(n, target.team)} at ${tName(target.territory)}!`, target.team);
+  return sound(setStage(n, { kind: 'intro', variant: 'storm', team: target.team, territory: target.territory }), 'showdown');
+}
+
+/* ───── Final round: one Golden Question per team, trailing team first ───── */
+
+function startFinal(s: GameState, ctx: Ctx): GameState {
+  const order = [...standings(s)].reverse(); // fewest territories answers first
+  let n: GameState = { ...s, phase: 'final', queue: [], afterQueue: 'goldenNext', endRequested: true, goldenQueue: order };
+  n = { ...n, mainClock: pauseTimer(n.mainClock, ctx.now) };
+  n = log(n, 'FINAL ROUND: Golden Questions!');
+  return sound(setStage(n, { kind: 'intro', variant: 'final', team: null, territory: null }), 'showdown');
+}
+
+function nextGolden(s: GameState, ctx: Ctx): GameState {
+  if (!s.goldenQueue.length) return finishGame(s, ctx);
+  const [team, ...rest] = s.goldenQueue;
+  const n: GameState = { ...s, goldenQueue: rest, currentTeam: team, afterQueue: 'goldenNext' };
+  return startQuestion(toast(n, `${teamName(n, team)}: your Golden Question!`, 'info', team), ctx, 'golden', 'hard', { team });
 }
 
 export function standings(s: GameState): number[] {
@@ -416,37 +427,141 @@ function finishGame(s: GameState, ctx: Ctx): GameState {
   const order = standings(s);
   const key = (i: number) => [ownedBy(s, i), s.teams[i].correct, s.teams[i].hardCorrect].join('|');
   const tied = order.filter((i) => key(i) === key(order[0]));
-  let n: GameState = {
-    ...s,
-    mainClock: pauseTimer(s.mainClock, ctx.now),
-    finalClock: pauseTimer(s.finalClock, ctx.now),
-    queue: [],
-  };
+  let n: GameState = { ...s, mainClock: pauseTimer(s.mainClock, ctx.now), queue: [], goldenQueue: [] };
   if (tied.length > 1) {
-    n = { ...n, phase: 'final', ranking: order };
-    n = log(n, `Tie between ${tied.map((i) => teamName(n, i)).join(' & ')} — tie-breaker question!`);
-    return startQuestion(n, ctx, 'tiebreak', 'hard', { team: tied[0], contenders: tied });
+    n = { ...n, phase: 'final', ranking: order, tie: { alive: tied, queue: [...tied], right: [] } };
+    n = log(n, `Tie between ${tied.map((i) => teamName(n, i)).join(' & ')} — sudden-death questions!`);
+    return sound(setStage(n, { kind: 'intro', variant: 'tiebreak', team: null, territory: null }), 'showdown');
   }
-  n = { ...n, phase: 'results', ranking: order, winner: order[0] };
-  n = log(n, `${teamName(n, order[0])} wins the competition!`, order[0]);
+  return declareWinner(n, order[0], order);
+}
+
+function declareWinner(s: GameState, w: number, order: number[]): GameState {
+  let n: GameState = { ...s, phase: 'results', winner: w, ranking: [w, ...order.filter((i) => i !== w)], tie: null };
+  n = log(n, `${teamName(n, w)} wins the competition!`, w);
   return sound(setStage(n, { kind: 'select' }), 'victory');
+}
+
+/** Sudden death: tied teams answer in turn; a team that misses drops out unless every team misses. */
+function nextTie(s: GameState, ctx: Ctx): GameState {
+  const tie = s.tie;
+  if (!tie) return finishGame(s, ctx);
+  if (!tie.queue.length) {
+    if (tie.right.length === 1) return declareWinner(s, tie.right[0], standings(s));
+    const alive = tie.right.length ? tie.right : tie.alive; // everybody missed → same teams again
+    const n = toast({ ...s, tie: { alive, queue: [...alive], right: [] } }, tie.right.length ? 'Still tied — another round!' : 'Nobody got it — another round!', 'info');
+    return nextTie(n, ctx);
+  }
+  const [team, ...rest] = tie.queue;
+  const n: GameState = { ...s, tie: { ...tie, queue: rest }, currentTeam: team };
+  return startQuestion(n, ctx, 'tiebreak', 'hard', { team });
+}
+
+/* ───── resolving an answered question ───── */
+
+function credit(s: GameState, team: number, difficulty: Difficulty, energy: number): GameState {
+  return updTeam(s, team, (t) => ({
+    correct: t.correct + 1,
+    hardCorrect: t.hardCorrect + (difficulty === 'hard' ? 1 : 0),
+    energy: t.energy + energy,
+  }));
+}
+
+function resolve(s: GameState, st: QuestionStage, correct: boolean, ctx: Ctx): GameState {
+  const team = st.team;
+  const info = DIFFICULTY_INFO[st.difficulty];
+  let n = updTeam(s, team, (t) => ({ attempted: t.attempted + 1 }));
+
+  switch (st.mode) {
+    case 'claim': {
+      if (correct) {
+        n = credit(n, team, st.difficulty, info.energy);
+        n = { ...n, queue: [], afterQueue: 'endTurn' };
+        n = capture(n, st.target!, team, ctx);
+        if (st.difficulty === 'hard')
+          n = { ...n, queue: [...n.queue, { kind: 'pick', reason: 'hardBonus', team, anchor: st.target, source: null }] };
+        n = toast(n, `Correct! ${teamName(n, team)} captured ${tName(st.target!)}${info.energy ? ` (+${info.energy} energy)` : ''}`, 'good', team);
+        return advance(sound(n, 'capture'), ctx);
+      }
+      if (n.teams[team].secondChances > 0 && !st.secondChanceUsed) {
+        return setStage(n, { kind: 'offerSecondChance', team, previous: st });
+      }
+      n = log(n, `${teamName(n, team)} missed — ${tName(st.target!)} stays neutral`, team);
+      n = toast(n, `Incorrect — ${tName(st.target!)} remains neutral.`, 'bad', team);
+      return endTurn({ ...n, queue: [] }, ctx);
+    }
+    case 'attack': {
+      const defender = st.defender!;
+      if (!correct) {
+        n = log(n, `${teamName(n, team)}'s attack on ${tName(st.target!)} failed`, team);
+        n = toast(n, `Attack failed — ${tName(st.target!)} stays with ${teamName(n, defender)}.`, 'bad', team);
+        return endTurn({ ...n, queue: [] }, ctx);
+      }
+      n = credit(n, team, st.difficulty, info.energy);
+      n = toast(n, `Correct! Now ${teamName(n, defender)} must defend ${tName(st.target!)}.`, 'info', defender);
+      return startQuestion({ ...n, afterQueue: 'endTurn' }, ctx, 'defend', st.difficulty, {
+        team: defender, defender: team, target: st.target, exclude: [st.questionId],
+      });
+    }
+    case 'defend': {
+      const attacker = st.defender!;
+      n = { ...n, queue: [], afterQueue: 'endTurn' };
+      if (correct) {
+        n = credit(n, team, st.difficulty, info.energy);
+        n = log(n, `${teamName(n, team)} defended ${tName(st.target!)}`, team);
+        n = sound(toast(n, `${teamName(n, team)} defended ${tName(st.target!)}!`, 'info', team), 'defend');
+        return endTurn(n, ctx);
+      }
+      n = capture(n, st.target!, attacker, ctx);
+      n = toast(n, `${teamName(n, attacker)} conquered ${tName(st.target!)}!`, 'good', attacker);
+      return advance(n, ctx);
+    }
+    case 'storm': {
+      n = { ...n, queue: [], afterQueue: 'select' };
+      if (correct) {
+        n = credit(n, team, st.difficulty, STORM_ENERGY);
+        n = log(n, `${teamName(n, team)} cleared the misconception and kept ${tName(st.target!)}`, team);
+        n = sound(toast(n, `Storm repelled! ${teamName(n, team)} keeps ${tName(st.target!)} (+${STORM_ENERGY} energy).`, 'good', team), 'defend');
+      } else {
+        n = updTerr(n, st.target!, { owner: null, shieldUntil: null });
+        n = log(n, `The storm swept ${tName(st.target!)} away from ${teamName(n, team)}`, team);
+        n = toast(n, `${tName(st.target!)} is lost to the storm and becomes neutral.`, 'bad', team);
+      }
+      return advance(n, ctx);
+    }
+    case 'golden': {
+      n = { ...n, queue: [], afterQueue: 'goldenNext' };
+      if (correct) {
+        n = credit(n, team, st.difficulty, 0);
+        if (pickCandidates(n, 'golden', team, null).length) {
+          n = { ...n, queue: [{ kind: 'pick', reason: 'golden', team, anchor: null, source: null }] };
+          n = toast(n, `Golden! ${teamName(n, team)} may claim any ${n.territories.some((t) => t.owner == null) ? 'neutral' : 'unprotected enemy'} territory.`, 'good', team);
+        }
+      } else {
+        n = toast(n, `${teamName(n, team)} missed the Golden Question.`, 'bad', team);
+      }
+      return advance(n, ctx);
+    }
+    case 'tiebreak': {
+      if (correct) n = credit(n, team, st.difficulty, 0);
+      const tie = n.tie;
+      if (tie && correct) n = { ...n, tie: { ...tie, right: [...tie.right, team] } };
+      return nextTie(n, ctx);
+    }
+  }
 }
 
 function pauseAll(s: GameState, now: number): GameState {
   const stage = s.stage.kind === 'question' ? { ...s.stage, timer: pauseTimer(s.stage.timer, now) } : s.stage;
-  return {
-    ...s, paused: true, pausedAt: now, stage,
-    mainClock: pauseTimer(s.mainClock, now), finalClock: pauseTimer(s.finalClock, now), setupClock: pauseTimer(s.setupClock, now),
-  };
+  return { ...s, paused: true, pausedAt: now, stage, mainClock: pauseTimer(s.mainClock, now), setupClock: pauseTimer(s.setupClock, now) };
 }
 function resumeAll(s: GameState, now: number): GameState {
-  const stage = s.stage.kind === 'question' ? { ...s.stage, timer: resumeTimer(s.stage.timer, now) } : s.stage;
+  const stage = s.stage.kind === 'question' && s.stage.step === 'answering' ? { ...s.stage, timer: resumeTimer(s.stage.timer, now) } : s.stage;
   const run = (t: GameState['mainClock'], active: boolean) => (active && t.durationMs > 0 ? resumeTimer(t, now) : t);
   return {
     ...s, paused: false, pausedAt: null, stage,
     setupClock: run(s.setupClock, s.phase === 'instructions'),
     mainClock: run(s.mainClock, s.phase === 'playing'),
-    finalClock: run(s.finalClock, s.phase === 'final'),
   };
 }
 
@@ -509,46 +624,20 @@ function reduceInner(s: GameState, a: Action, ctx: Ctx): GameState {
         if (t.capital) return sound(toast(s, `${tName(a.id)} is ${teamName(s, t.owner)}'s protected capital.`, 'bad', team), 'deny');
         if (isShielded(s, a.id)) return sound(toast(s, `${tName(a.id)} is protected by a force field this round.`, 'bad', team), 'deny');
       }
-      return sound(setStage(s, { kind: 'difficulty', target: a.id, challenge: t.owner != null }), 'select');
-    }
-    case 'CANCEL':
-      if (st.kind === 'difficulty' || (st.kind === 'pick' && st.reason === 'shield')) return setStage(s, { kind: 'select' });
-      return s;
-    case 'CHOOSE_DIFFICULTY': {
-      if (st.kind !== 'difficulty' || s.paused) return s;
-      const defender = s.territories[st.target].owner;
+      // The difficulty is set automatically by the territory's position on the map.
       const n = { ...s, afterQueue: 'endTurn' as const };
-      return startQuestion(n, ctx, st.challenge ? 'challenge' : 'claim', a.difficulty, {
-        team: s.currentTeam, defender: st.challenge ? defender : null, target: st.target,
+      return startQuestion(n, ctx, t.owner != null ? 'attack' : 'claim', territoryDifficulty(a.id), {
+        team, defender: t.owner, target: a.id,
       });
     }
+    case 'CANCEL':
+      if (st.kind === 'pick' && st.reason === 'shield') return setStage(s, { kind: 'select' });
+      return s;
 
     case 'MARK': {
-      if (st.kind !== 'question' || st.mode !== 'claim' || st.target == null) return s;
-      const team = st.team;
-      let n = updTeam(s, team, (t) => ({ attempted: t.attempted + 1 }));
-      if (a.correct) {
-        const info = DIFFICULTY_INFO[st.difficulty];
-        n = updTeam(n, team, (t) => ({
-          correct: t.correct + 1,
-          hardCorrect: t.hardCorrect + (st.difficulty === 'hard' ? 1 : 0),
-          energy: t.energy + info.energy,
-        }));
-        n = { ...n, queue: [], afterQueue: 'endTurn' };
-        n = capture(n, st.target, team, ctx);
-        if (st.difficulty === 'hard')
-          n = { ...n, queue: [...n.queue, { kind: 'pick', reason: 'hardBonus', team, anchor: st.target, source: null }] };
-        n = toast(n, `Correct! ${teamName(n, team)} captured ${tName(st.target)}${info.energy ? ` (+${info.energy} energy)` : ''}`, 'good', team);
-        n = sound(n, 'correct', 'capture');
-        return advance(n, ctx);
-      }
-      if (n.teams[team].secondChances > 0 && !st.secondChanceUsed) {
-        return sound(setStage(n, { kind: 'offerSecondChance', team, previous: st }), 'wrong');
-      }
-      n = log(n, `${teamName(n, team)} missed — ${tName(st.target)} stays neutral`, team);
-      n = toast(n, `Incorrect — ${tName(st.target)} remains neutral.`, 'bad', team);
-      n = sound(n, 'wrong');
-      return endTurn({ ...n, queue: [] }, ctx);
+      // Teacher override: mark the current question without waiting for a tap.
+      if (st.kind !== 'question') return s;
+      return resolve(s, st, a.correct, ctx);
     }
     case 'SECOND_CHANCE': {
       if (st.kind !== 'offerSecondChance') return s;
@@ -564,75 +653,13 @@ function reduceInner(s: GameState, a: Action, ctx: Ctx): GameState {
         team: st.team, target: prev.target, secondChanceUsed: true, exclude: [prev.questionId],
       });
     }
-    case 'CHALLENGE_RESULT': {
-      if (st.kind !== 'question' || st.mode !== 'challenge' || st.target == null || st.defender == null) return s;
-      const info = DIFFICULTY_INFO[st.difficulty];
-      let n = updTeam(s, st.team, (t) => ({ attempted: t.attempted + 1 }));
-      n = updTeam(n, st.defender, (t) => ({ attempted: t.attempted + 1 }));
-      const reward = (x: GameState, i: number) =>
-        updTeam(x, i, (t) => ({ correct: t.correct + 1, hardCorrect: t.hardCorrect + (st.difficulty === 'hard' ? 1 : 0), energy: t.energy + info.energy }));
-      n = { ...n, queue: [], afterQueue: 'endTurn' };
-      if (a.winner === 'challenger') {
-        n = reward(n, st.team);
-        n = capture(n, st.target, st.team, ctx);
-        n = sound(toast(n, `${teamName(n, st.team)} conquered ${tName(st.target)}!`, 'good', st.team), 'correct', 'capture');
-        return advance(n, ctx);
-      }
-      if (a.winner === 'defender') {
-        n = reward(n, st.defender);
-        n = log(n, `${teamName(n, st.defender)} defended ${tName(st.target)}`, st.defender);
-        n = sound(toast(n, `${teamName(n, st.defender)} defended ${tName(st.target)}!`, 'info', st.defender), 'defend');
-        return endTurn(n, ctx);
-      }
-      n = log(n, `No winner — ${tName(st.target)} stays with ${teamName(n, st.defender)}`);
-      n = sound(toast(n, `Nobody answered correctly — ownership unchanged.`, 'neutral'), 'wrong');
-      return endTurn(n, ctx);
-    }
-    case 'GROUP_RESULT': {
-      if (st.kind !== 'question' || !['showdown', 'final', 'tiebreak'].includes(st.mode)) return s;
-      const contenders = st.mode === 'tiebreak' ? st.contenders ?? [] : [0, 1, 2, 3];
-      if (a.team != null && !contenders.includes(a.team)) return s;
-      let n: GameState = { ...s, teams: s.teams.map((t) => (contenders.includes(t.id) ? { ...t, attempted: t.attempted + 1 } : t)) };
-      if (st.mode === 'tiebreak') {
-        if (a.team == null) {
-          n = toast(n, 'No winner — another tie-breaker question!', 'neutral');
-          return startQuestion(n, ctx, 'tiebreak', 'hard', { team: st.team, contenders });
-        }
-        const w = a.team;
-        n = updTeam(n, w, (t) => ({ correct: t.correct + 1, hardCorrect: t.hardCorrect + 1 }));
-        const ranking = [w, ...standings(n).filter((i) => i !== w)];
-        n = { ...n, phase: 'results', winner: w, ranking };
-        n = log(n, `${teamName(n, w)} wins the tie-breaker and the competition!`, w);
-        return sound(setStage(n, { kind: 'select' }), 'victory');
-      }
-      const afterQueue = st.mode === 'final' ? 'finalNext' : 'select';
-      n = { ...n, queue: [], afterQueue };
-      if (st.mode === 'showdown') n = { ...n, showdownsHeld: n.showdownsHeld + 1 };
-      if (a.team == null) {
-        n = sound(toast(n, 'No team answered correctly.', 'neutral'), 'wrong');
-        return advance(n, ctx);
-      }
-      const w = a.team;
-      n = updTeam(n, w, (t) => ({ correct: t.correct + 1, hardCorrect: t.hardCorrect + 1, energy: t.energy + 1 }));
-      const reason: PickReason = st.mode === 'final' ? 'final' : 'showdown';
-      if (pickCandidates(n, reason, w, null).length) {
-        n = { ...n, queue: [{ kind: 'pick', reason, team: w, anchor: null, source: null }] };
-        n = toast(n, `${teamName(n, w)} wins the showdown! Choose any ${reason === 'final' && !n.territories.some((t) => t.owner == null) ? 'enemy' : 'neutral'} territory.`, 'good', w);
-      } else {
-        n = updTeam(n, w, (t) => ({ energy: t.energy + 2 }));
-        n = toast(n, `${teamName(n, w)} wins! No territory left to claim — +2 energy instead.`, 'good', w);
-      }
-      n = log(n, `${teamName(n, w)} won the ${st.mode === 'final' ? 'final ' : ''}showdown`, w);
-      return sound(advance(n, ctx), 'correct');
-    }
 
     case 'ANSWER': {
       if (st.kind !== 'question' || st.step !== 'answering' || s.paused) return s;
       if (!st.order.includes(a.team) || st.answers.some((x) => x.team === a.team) || !st.options.includes(a.choice)) return s;
       if (remaining(st.timer, now) <= 0) return s;
       const answers = [...st.answers, { team: a.team, choice: a.choice, ms: elapsed(st.timer, now) }];
-      if (answers.length >= st.order.length) return finishAnswering(s, st, now, answers, ctx);
-      return sound(setStage(s, { ...st, answers }), 'click');
+      return finishAnswering(s, st, now, answers, ctx);
     }
     case 'TIME_UP': {
       if (st.kind !== 'question' || st.step !== 'answering' || remaining(st.timer, now) > 0) return s;
@@ -641,24 +668,13 @@ function reduceInner(s: GameState, a: Action, ctx: Ctx): GameState {
     case 'CONTINUE': {
       if (st.kind !== 'question' || st.step !== 'result') return s;
       const q = ctx.questions.find((x) => x.id === st.questionId);
-      const { correct, winner } = autoOutcome(st, q?.answer ?? '\u0000');
-      let n: GameState;
-      if (st.mode === 'claim') n = reduceInner(s, { type: 'MARK', correct: correct.length > 0, sid: s.stageId }, ctx);
-      else if (st.mode === 'challenge')
-        n = reduceInner(s, { type: 'CHALLENGE_RESULT', winner: winner == null ? 'none' : winner === st.team ? 'challenger' : 'defender', sid: s.stageId }, ctx);
-      else n = reduceInner(s, { type: 'GROUP_RESULT', team: winner, sid: s.stageId }, ctx);
-      // Every other team that answered correctly still gets credit in the statistics.
-      for (const t of correct) {
-        if (t === winner || st.mode === 'claim') continue;
-        n = updTeam(n, t, (x) => ({ correct: x.correct + 1, hardCorrect: x.hardCorrect + (st.difficulty === 'hard' ? 1 : 0) }));
-      }
-      return n;
+      return resolve(s, st, q ? answeredCorrectly(st, q.answer) : false, ctx);
     }
     case 'REVEAL':
       if (st.kind !== 'question') return s;
       return sound(setStage(s, { ...st, revealed: a.show }), a.show ? 'reveal' : 'click');
     case 'ADD_TIME': {
-      if (st.kind !== 'question') return s;
+      if (st.kind !== 'question' || st.step !== 'answering') return s;
       let n = s;
       if (a.paid) {
         if (s.teams[st.team].energy < ENERGY_COST.time) return toast(s, 'Not enough energy.', 'bad', st.team);
@@ -669,7 +685,7 @@ function reduceInner(s: GameState, a: Action, ctx: Ctx): GameState {
       return sound(toast(n, '+15 seconds!', 'info', st.team), 'powerup');
     }
     case 'REPLACE_QUESTION': {
-      if (st.kind !== 'question') return s;
+      if (st.kind !== 'question' || st.step !== 'answering') return s;
       let n = s;
       if (a.paid) {
         if (s.teams[st.team].energy < ENERGY_COST.replace) return toast(s, 'Not enough energy.', 'bad', st.team);
@@ -679,7 +695,7 @@ function reduceInner(s: GameState, a: Action, ctx: Ctx): GameState {
       return redraw(n, st, ctx, st.difficulty);
     }
     case 'CHANGE_DIFFICULTY': {
-      if (st.kind !== 'question' || st.mode === 'tiebreak') return s;
+      if (st.kind !== 'question' || st.step !== 'answering') return s;
       return redraw(s, st, ctx, a.difficulty);
     }
 
@@ -705,9 +721,11 @@ function reduceInner(s: GameState, a: Action, ctx: Ctx): GameState {
       return advance(s, ctx);
     case 'DISMISS': {
       if (st.kind === 'reward' || st.kind === 'result') return advance(s, ctx);
-      if (st.kind === 'showdownIntro') {
-        if (st.final) return nextFinal(s, ctx);
-        return startQuestion({ ...s, afterQueue: 'select' }, ctx, 'showdown', 'hard', { team: s.currentTeam });
+      if (st.kind === 'intro') {
+        if (st.variant === 'final') return nextGolden(s, ctx);
+        if (st.variant === 'tiebreak') return nextTie(s, ctx);
+        if (st.team == null || st.territory == null || s.territories[st.territory].owner !== st.team) return setStage(s, { kind: 'select' });
+        return startQuestion({ ...s, afterQueue: 'select' }, ctx, 'storm', 'moderate', { team: st.team, target: st.territory });
       }
       return s;
     }
@@ -755,19 +773,16 @@ function reduceInner(s: GameState, a: Action, ctx: Ctx): GameState {
       if (s.phase !== 'playing' || s.endRequested) return s;
       let n: GameState = { ...s, endRequested: true };
       n = log(n, 'Main competition time is up — finishing the round so every team gets equal turns.');
-      // If we're at the very start of a round (team 1, nothing in progress) go straight to the final.
+      // At the very start of a round (team 1, nothing in progress) go straight to the final round.
       if (n.currentTeam === 0 && st.kind === 'select' && !n.inExtraTurn) return startFinal(n, ctx);
       return sound(toast(n, 'Time is up! Finishing this round…', 'info'), 'timeup');
     }
-    case 'FINAL_TIME_UP':
-      if (s.phase !== 'final' || s.finalOver) return s;
-      return { ...log(s, 'Final showdown time is over.'), finalOver: true };
     case 'START_FINAL':
       if (s.phase !== 'playing') return s;
       return startFinal(s, ctx);
-    case 'TRIGGER_SHOWDOWN':
+    case 'TRIGGER_STORM':
       if (s.phase !== 'playing' || st.kind !== 'select') return s;
-      return sound(setStage(s, { kind: 'showdownIntro', final: false }), 'showdown');
+      return startStorm(s, ctx);
     case 'END_GAME':
       if (s.phase === 'setup' || s.phase === 'results') return s;
       return finishGame(s, ctx);
@@ -786,7 +801,7 @@ function reduceInner(s: GameState, a: Action, ctx: Ctx): GameState {
 function redraw(s: GameState, st: QuestionStage, ctx: Ctx, difficulty: Difficulty): GameState {
   const drawn = drawQuestion(s, ctx, difficulty, [st.questionId]);
   if (!drawn.q) return toast(s, 'No other question available.', 'bad');
-  const secs = questionSeconds(drawn.s, drawn.q, st.mode);
+  const secs = questionSeconds(drawn.s, drawn.q);
   const n = setStage(drawn.s, {
     ...st, questionId: drawn.q.id, difficulty: drawn.q.difficulty, revealed: false, timer: newTimer(secs, ctx.now, !s.paused),
     options: displayOptions(drawn.q, ctx), answers: [], step: 'answering',

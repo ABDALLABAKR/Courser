@@ -61,7 +61,6 @@ function useClockWatch() {
       if (s.paused) return;
       const now = Date.now();
       if (s.phase === 'playing' && !s.endRequested && s.mainClock.durationMs > 0 && remaining(s.mainClock, now) <= 0) dispatch({ type: 'MAIN_TIME_UP' });
-      if (s.phase === 'final' && !s.finalOver && s.finalClock.durationMs > 0 && remaining(s.finalClock, now) <= 0) dispatch({ type: 'FINAL_TIME_UP' });
     }, 500);
     return () => clearInterval(id);
   }, []);
@@ -239,7 +238,7 @@ function useHotkeys(o: {
       case 'escape':
         if (o.help) return o.setHelp(false);
         if (o.ownerFor != null) return o.setOwnerFor(null);
-        if (st.kind === 'difficulty' || (st.kind === 'pick' && st.reason === 'shield')) return dispatch({ type: 'CANCEL', sid });
+        if (st.kind === 'pick' && st.reason === 'shield') return dispatch({ type: 'CANCEL', sid });
         if (s.mapEdit) return dispatch({ type: 'TOGGLE_MAP_EDIT' });
         o.setPanel(() => false);
         return;
@@ -251,10 +250,6 @@ function useHotkeys(o: {
       case '?': case '/': case 'h': o.setHelp(true); return;
     }
     if (s.paused) return;
-    if (st.kind === 'difficulty' && ['1', '2', '3'].includes(k)) {
-      dispatch({ type: 'CHOOSE_DIFFICULTY', difficulty: (['easy', 'moderate', 'hard'] as const)[Number(k) - 1], sid });
-      return;
-    }
     if (st.kind === 'question') {
       if (st.step === 'result') {
         if (k === 'enter') dispatch({ type: 'CONTINUE', sid });
@@ -270,7 +265,7 @@ function useHotkeys(o: {
       return;
     }
     if (k === 'enter') {
-      if (st.kind === 'reward' || st.kind === 'showdownIntro') dispatch({ type: 'DISMISS', sid });
+      if (st.kind === 'reward' || st.kind === 'intro') dispatch({ type: 'DISMISS', sid });
       else if (st.kind === 'offerSecondChance') dispatch({ type: 'SECOND_CHANCE', accept: true, sid });
     }
   }, [o]);

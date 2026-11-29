@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { WORLD, TERRITORY_COUNT } from '../src/game/mapgen';
 
 describe('map', () => {
-  it('has 40 territories with valid shapes', () => {
+  it('has all territories with valid shapes', () => {
     expect(WORLD.territories).toHaveLength(TERRITORY_COUNT);
     for (const t of WORLD.territories) {
       expect(t.path.length).toBeGreaterThan(20);

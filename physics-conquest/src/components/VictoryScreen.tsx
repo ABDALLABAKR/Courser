@@ -136,7 +136,7 @@ export function VictoryScreen({ s }: { s: GameState }) {
               })}
             </div>
             <div className="mt-auto flex items-center gap-3 pt-4 compact:flex-wrap compact:gap-2">
-              <span className="text-[19px] text-slate-400 compact:w-full compact:text-[13px]">{s.regularTurns} turns · {s.showdownsHeld} showdowns</span>
+              <span className="text-[19px] text-slate-400 compact:w-full compact:text-[13px]">{s.regularTurns} turns · {s.stormsHeld} storms</span>
               <button onClick={() => exportResults(s, 'csv')} className="btn ml-auto rounded-xl border border-white/15 bg-white/5 px-5 py-3 font-display text-[22px] text-white">⇩ Export CSV</button>
               <button onClick={() => void copyText(resultsCSV(s))} className="btn rounded-xl border border-white/15 bg-white/5 px-5 py-3 font-display text-[22px] text-white compact:px-3 compact:py-2 compact:text-[15px]">⧉ Copy results</button>
               <button onClick={() => exportResults(s, 'json')} className="btn rounded-xl border border-white/15 bg-white/5 px-5 py-3 font-display text-[22px] text-white compact:ml-0 compact:px-3 compact:py-2 compact:text-[15px]">⇩ Export JSON</button>

@@ -170,20 +170,23 @@ export const GameMap = memo(function GameMap({ state, mode, selected, onClick, i
               {showSpecial && <SpecialMarker />}
               {isShielded(state, t.id) && <ShieldIcon />}
               {attackSet.has(t.id) && <Swords />}
-              {showLabels && (
+              {showLabels && !compact && (
                 <text
-                  y={ts.capital ? 34 : showSpecial ? 34 : 6}
+                  y={ts.capital || showSpecial ? 28 : -6}
                   textAnchor="middle"
                   fontFamily="Rajdhani, sans-serif"
                   fontWeight={700}
-                  fontSize={compact ? 0 : 19}
-                  letterSpacing="0.5"
-                  fill={ts.owner != null ? '#fff' : 'rgba(203,213,225,0.82)'}
+                  fontSize={15}
+                  letterSpacing="0.4"
+                  fill={ts.owner != null ? '#fff' : 'rgba(203,213,225,0.85)'}
                   filter="url(#textShadow)"
                 >
-                  {t.name.toUpperCase()}
+                  {splitName(t.name).map((line, i) => (
+                    <tspan key={i} x={0} dy={i === 0 ? 0 : 15}>{line.toUpperCase()}</tspan>
+                  ))}
                 </text>
               )}
+              {!ts.capital && <DifficultyDots level={t.difficulty} y={ts.capital || showSpecial ? (showLabels && !compact ? 55 : 22) : showLabels && !compact ? 22 : 0} />}
             </g>
           );
         })}
@@ -219,6 +222,24 @@ export const GameMap = memo(function GameMap({ state, mode, selected, onClick, i
     </svg>
   );
 });
+
+const splitName = (n: string) => {
+  const i = n.indexOf(' ');
+  return i < 0 ? [n] : [n.slice(0, i), n.slice(i + 1)];
+};
+
+const DOT_COLOR = { easy: '#34d399', moderate: '#fbbf24', hard: '#f87171' } as const;
+/** ● easy, ●● moderate, ●●● hard — the question difficulty of this territory. */
+function DifficultyDots({ level, y }: { level: 'easy' | 'moderate' | 'hard'; y: number }) {
+  const n = level === 'easy' ? 1 : level === 'moderate' ? 2 : 3;
+  return (
+    <g transform={`translate(0,${y})`}>
+      {Array.from({ length: n }, (_, i) => (
+        <circle key={i} cx={(i - (n - 1) / 2) * 12} cy={0} r={4.5} fill={DOT_COLOR[level]} stroke="rgba(0,0,0,0.6)" strokeWidth={1.5} />
+      ))}
+    </g>
+  );
+}
 
 function Capital({ color }: { color: string }) {
   return (

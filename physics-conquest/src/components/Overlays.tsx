@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import type { Difficulty, GameState, QuestionStage } from '../types';
+import type { GameState, QuestionStage } from '../types';
 import { CATEGORY_NAME, DIFFICULTY_INFO, TEAM_COLORS } from '../data/categories';
-import { autoOutcome, ENERGY_COST, SPECIAL_INFO } from '../game/reducer';
+import { ENERGY_COST, SPECIAL_INFO } from '../game/reducer';
 import { WORLD } from '../game/mapgen';
 import { dispatch } from '../game/store';
 import { getQuestion } from '../game/library';
@@ -14,65 +14,6 @@ import { Cost } from './Hud';
 import { play } from '../game/sound';
 
 const backdrop = 'absolute inset-0 z-30 flex items-center justify-center bg-[#02050f]/75 backdrop-blur-md compact:fixed compact:items-start compact:overflow-y-auto compact:px-3 compact:pt-[max(12px,env(safe-area-inset-top))] compact:pb-[max(16px,env(safe-area-inset-bottom))]';
-
-/* ───────────── difficulty picker ───────────── */
-export function DifficultyPicker({ s }: { s: GameState }) {
-  const guard = useGuard();
-  if (s.stage.kind !== 'difficulty') return null;
-  const { target, challenge } = s.stage;
-  const team = s.teams[s.currentTeam];
-  const c = TEAM_COLORS[s.currentTeam];
-  const defender = s.territories[target].owner;
-  const choose = guard((d: Difficulty) => dispatch({ type: 'CHOOSE_DIFFICULTY', difficulty: d, sid: s.stageId }));
-  return (
-    <motion.div className={backdrop} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <motion.div initial={{ scale: 0.9, y: 30 }} animate={{ scale: 1, y: 0 }} className="w-[1400px] rounded-3xl panel p-12 compact:my-auto compact:w-full compact:rounded-2xl compact:p-5">
-        <div className="text-center">
-          <div className="font-display text-[24px] font-semibold tracking-[0.3em] compact:text-[13px]" style={{ color: c.light }}>{team.name.toUpperCase()}</div>
-          {challenge && defender != null ? (
-            <div className="mt-2 font-display text-[60px] font-bold leading-tight text-white compact:text-[26px]">
-              ⚔ Challenge <span style={{ color: TEAM_COLORS[defender].light }}>{s.teams[defender].name}</span> for {WORLD.territories[target].name}
-            </div>
-          ) : (
-            <div className="mt-2 font-display text-[60px] font-bold leading-tight text-white compact:text-[26px]">Claim {WORLD.territories[target].name}</div>
-          )}
-          <div className="mt-2 text-[26px] text-slate-300 compact:text-[15px]">
-            {challenge ? 'Both teams answer the same question. The fastest correct answer wins; if neither is right, nothing changes.' : 'Choose your question difficulty.'}
-          </div>
-        </div>
-        <div className="mt-10 grid grid-cols-3 gap-8 compact:mt-5 compact:grid-cols-1 compact:gap-3">
-          {(['easy', 'moderate', 'hard'] as Difficulty[]).map((d, i) => {
-            const info = DIFFICULTY_INFO[d];
-            const reward = challenge
-              ? `Win: take the territory${info.energy ? ` + ${info.energy} energy` : ''}`
-              : info.reward;
-            return (
-              <motion.button
-                key={d}
-                whileHover={{ y: -6 }}
-                onClick={() => choose(d)}
-                className="btn flex flex-col items-start rounded-2xl border-2 bg-white/5 p-8 text-left compact:p-4"
-                style={{ borderColor: info.color }}
-              >
-                <div className="flex w-full items-center justify-between">
-                  <span className="font-display text-[48px] font-bold compact:text-[26px]" style={{ color: info.color }}>{info.label}</span>
-                  <span className="kbd text-[20px]">{i + 1}</span>
-                </div>
-                <div className="font-mono text-[30px] text-white compact:text-[17px]">{s.settings.times[d] + team.timeBonus}s{team.timeBonus ? <span className="text-sky-300"> (+{team.timeBonus})</span> : null}</div>
-                <div className="mt-4 text-[24px] leading-snug text-slate-200 compact:mt-1 compact:text-[15px]">{reward}</div>
-              </motion.button>
-            );
-          })}
-        </div>
-        <div className="mt-8 text-center">
-          <button onClick={() => dispatch({ type: 'CANCEL', sid: s.stageId })} className="btn rounded-xl border border-white/15 px-8 py-3 font-display text-[24px] text-slate-200 compact:px-5 compact:py-2 compact:text-[16px]">
-            ← Choose another territory <span className="kbd">Esc</span>
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
 
 /* ───────────── timer ring ───────────── */
 function TimerRing({ st, paused, sid }: { st: QuestionStage; paused: boolean; sid: number }) {
@@ -122,64 +63,65 @@ function TimerRing({ st, paused, sid }: { st: QuestionStage; paused: boolean; si
 }
 
 /* ───────────── question overlay ───────────── */
+const MODE_LABEL: Record<QuestionStage['mode'], string> = {
+  claim: 'CLAIM', attack: 'ATTACK', defend: 'DEFENCE', storm: 'MISCONCEPTION STORM', golden: 'GOLDEN QUESTION', tiebreak: 'SUDDEN DEATH',
+};
+
 export function QuestionOverlay({ s }: { s: GameState }) {
   const guard = useGuard();
-  const [picker, setPicker] = useState<number | null>(null);
-  const st = s.stage.kind === 'question' ? s.stage : null;
-  const stKey = st ? `${st.questionId}-${s.stageId}` : '';
-  useEffect(() => { setPicker(null); }, [stKey]);
-  if (!st) return null;
+  if (s.stage.kind !== 'question') return null;
+  const st = s.stage;
   const q = getQuestion(st.questionId);
   const team = s.teams[st.team];
   const c = TEAM_COLORS[st.team];
+  const other = st.defender != null ? s.teams[st.defender] : null;
+  const oc = st.defender != null ? TEAM_COLORS[st.defender] : null;
   const diff = DIFFICULTY_INFO[st.difficulty];
   const sid = s.stageId;
-  const single = st.order.length === 1;
   const answering = st.step === 'answering';
   const result = st.step === 'result';
-  const answeredTeams = new Set(st.answers.map((a) => a.team));
-  const activeTeam = single ? st.order[0] : picker != null && !answeredTeams.has(picker) ? picker : null;
-  const outcome = result && q ? autoOutcome(st, q.answer) : null;
+  const place = st.target != null ? WORLD.territories[st.target].name : '';
+  const myChoice = st.answers[0]?.choice ?? null;
+  const right = result && q ? myChoice === q.answer : false;
   const G = <A extends unknown[]>(fn: (...a: A) => void) => guard(fn, 500);
 
   let header: React.ReactNode;
-  if (st.mode === 'claim') header = <><span style={{ color: c.light }}>{team.name}</span> · Claim {WORLD.territories[st.target!].name}</>;
-  else if (st.mode === 'challenge') header = (
-    <><span style={{ color: c.light }}>{team.name}</span> <span className="text-slate-400">⚔</span> <span style={{ color: TEAM_COLORS[st.defender!].light }}>{s.teams[st.defender!].name}</span> · {WORLD.territories[st.target!].name}</>
-  );
-  else if (st.mode === 'tiebreak') header = <span className="text-amber-300">TIE-BREAKER · {st.order.map((i) => s.teams[i].name).join(' vs ')}</span>;
-  else header = <span className="text-fuchsia-300">{st.mode === 'final' ? 'FINAL PHYSICS SHOWDOWN' : 'PHYSICS SHOWDOWN'} · ALL TEAMS</span>;
-
-  const accent = st.mode === 'claim' || st.mode === 'challenge' ? c.main : '#d946ef';
-  const longText = (q?.text.length ?? 0) > 170;
-  const myChoice = single ? st.answers[0]?.choice ?? null : null;
-  const pick = (o: string) => {
-    if (activeTeam == null) return;
-    dispatch({ type: 'ANSWER', team: activeTeam, choice: o, sid });
-    setPicker(null);
+  switch (st.mode) {
+    case 'claim': header = <><span style={{ color: c.light }}>{team.name}</span> · Claim {place}</>; break;
+    case 'attack': header = <><span style={{ color: c.light }}>{team.name}</span> <span className="text-slate-400">⚔ attacks</span> <span style={{ color: oc!.light }}>{other!.name}</span> · {place}</>; break;
+    case 'defend': header = <><span style={{ color: c.light }}>{team.name}</span> <span className="text-slate-400">🛡 defends</span> {place} <span className="text-slate-400">from</span> <span style={{ color: oc!.light }}>{other!.name}</span></>; break;
+    case 'storm': header = <><span className="text-violet-300">⛈ STORM</span> · <span style={{ color: c.light }}>{team.name}</span> must save {place}</>; break;
+    case 'golden': header = <><span className="text-amber-300">★ GOLDEN QUESTION</span> · <span style={{ color: c.light }}>{team.name}</span></>; break;
+    case 'tiebreak': header = <><span className="text-amber-300">SUDDEN DEATH</span> · <span style={{ color: c.light }}>{team.name}</span></>; break;
+  }
+  const stakes: Record<QuestionStage['mode'], string> = {
+    claim: `Correct: capture ${place}${diff.energy ? ` + ${diff.energy} energy` : ''}${st.difficulty === 'hard' ? ' + a bonus territory' : ''}.`,
+    attack: `Correct: ${other?.name} must then answer to defend. Wrong: the attack fails.`,
+    defend: `Correct: you keep ${place}. Wrong: ${other?.name} takes it.`,
+    storm: `Correct: keep ${place} + ${2} energy. Wrong: it becomes neutral.`,
+    golden: 'Correct: claim any neutral territory on the map.',
+    tiebreak: 'Answer correctly to stay in the tie-breaker.',
   };
 
-  // Outcome headline once everyone has answered (or time ran out)
   let headline = '';
-  let headTone: 'good' | 'bad' | 'neutral' = 'neutral';
-  if (outcome && q) {
-    const w = outcome.winner;
-    if (st.mode === 'claim') {
-      headline = outcome.correct.length ? `Correct! ${team.name} captures ${WORLD.territories[st.target!].name}` : myChoice == null ? `Time's up — ${WORLD.territories[st.target!].name} stays neutral` : `Wrong answer — ${WORLD.territories[st.target!].name} stays neutral`;
-      headTone = outcome.correct.length ? 'good' : 'bad';
-    } else if (st.mode === 'challenge') {
-      headline = w == null ? 'Nobody got it right — ownership unchanged' : w === st.team ? `${team.name} conquers ${WORLD.territories[st.target!].name}!` : `${s.teams[w].name} defends ${WORLD.territories[st.target!].name}!`;
-      headTone = w == null ? 'neutral' : 'good';
-    } else {
-      headline = w == null ? 'No team answered correctly' : `${s.teams[w].name} wins${outcome.correct.length > 1 ? ' — fastest correct answer' : ''}!`;
-      headTone = w == null ? 'neutral' : 'good';
+  if (result) {
+    switch (st.mode) {
+      case 'claim': headline = right ? `Correct! ${team.name} captures ${place}` : `${myChoice == null ? "Time's up" : 'Wrong answer'} — ${place} stays neutral`; break;
+      case 'attack': headline = right ? `Correct! Now ${other!.name} must defend ${place}` : `${myChoice == null ? "Time's up" : 'Wrong answer'} — the attack fails`; break;
+      case 'defend': headline = right ? `${team.name} defends ${place}!` : `${other!.name} conquers ${place}!`; break;
+      case 'storm': headline = right ? `Storm repelled! ${team.name} keeps ${place}` : `${place} is lost to the storm`; break;
+      case 'golden': headline = right ? `Golden! ${team.name} may claim a territory` : 'Missed the Golden Question'; break;
+      case 'tiebreak': headline = right ? `Correct — ${team.name} stays in!` : `Wrong — ${team.name} may drop out`; break;
     }
   }
+  const tone = !result ? 'neutral' : right ? 'good' : 'bad';
+  const accent = st.mode === 'storm' ? '#8b5cf6' : st.mode === 'golden' || st.mode === 'tiebreak' ? '#f59e0b' : c.main;
+  const longText = (q?.text.length ?? 0) > 170;
 
   return (
     <motion.div className={backdrop} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.div
-        key={st.questionId}
+        key={st.questionId + st.mode}
         initial={{ scale: 0.92, y: 40, opacity: 0 }}
         animate={{ scale: 1, y: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 160, damping: 20 }}
@@ -191,12 +133,13 @@ export function QuestionOverlay({ s }: { s: GameState }) {
         <div className="flex items-start justify-between gap-8 px-14 pt-10 compact:gap-3 compact:px-4 compact:pt-4">
           <div className="min-w-0">
             <div className="font-display text-[34px] font-bold uppercase tracking-wide text-white compact:text-[16px]">{header}</div>
-            <div className="mt-3 flex items-center gap-3 compact:mt-2 compact:flex-wrap compact:gap-1.5">
+            <div className="mt-3 flex flex-wrap items-center gap-3 compact:mt-2 compact:gap-1.5">
               <span className="rounded-lg px-3 py-1 font-display text-[22px] font-bold compact:px-2 compact:py-0.5 compact:text-[12px]" style={{ background: diff.color + '26', color: diff.color, border: `1px solid ${diff.color}66` }}>
                 {diff.label.toUpperCase()}
               </span>
               {q && <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1 font-display text-[22px] font-semibold text-slate-200 compact:px-2 compact:py-0.5 compact:text-[12px]">{CATEGORY_NAME[q.category]}</span>}
               {st.secondChanceUsed && <span className="rounded-lg bg-sky-500/20 px-3 py-1 font-display text-[22px] font-semibold text-sky-200 compact:px-2 compact:py-0.5 compact:text-[12px]">↻ SECOND CHANCE</span>}
+              <span className="font-display text-[22px] text-slate-300 compact:w-full compact:text-[12px]">{stakes[st.mode]}</span>
             </div>
           </div>
           <TimerRing st={st} paused={s.paused} sid={sid} />
@@ -208,41 +151,18 @@ export function QuestionOverlay({ s }: { s: GameState }) {
             <div className={`${longText ? 'text-[40px]' : 'text-[50px]'} font-medium leading-[1.25] text-white compact:text-[20px]`}>
               {q ? <RichText text={q.text} /> : 'Question not found — the teacher can replace it.'}
             </div>
-
-            {/* Team picker for multi-team questions */}
-            {!single && answering && (
-              <div className="mt-7 flex flex-wrap items-center gap-3 compact:mt-4 compact:gap-2">
-                <span className="font-display text-[22px] font-semibold tracking-wider text-slate-400 compact:w-full compact:text-[12px]">
-                  {activeTeam == null ? 'TAP YOUR TEAM, THEN YOUR ANSWER:' : 'NOW TAP YOUR ANSWER:'}
-                </span>
-                {st.order.map((t) => {
-                  const done = answeredTeams.has(t);
-                  const on = activeTeam === t;
-                  return (
-                    <button key={t} disabled={done} onClick={() => setPicker(on ? null : t)}
-                      className="btn h-[64px] rounded-xl border-2 px-6 font-display text-[26px] font-bold text-white compact:h-11 compact:flex-1 compact:px-3 compact:text-[15px]"
-                      style={{ borderColor: TEAM_COLORS[t].main, background: on ? TEAM_COLORS[t].main : done ? TEAM_COLORS[t].main + '30' : 'transparent', boxShadow: on ? `0 0 30px ${TEAM_COLORS[t].glow}` : undefined }}>
-                      {done ? '✓ ' : ''}{s.teams[t].name}{done ? ' locked' : ''}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Options */}
             <div className={`mt-7 grid gap-5 ${st.options.length <= 2 ? 'grid-cols-2' : 'grid-cols-2 compact:grid-cols-1'} compact:mt-4 compact:gap-2`}>
               {st.options.map((o, i) => {
                 const isRight = result && q && o === q.answer;
-                const isMineWrong = result && single && myChoice === o && !isRight;
-                const pickers = result && !single ? st.answers.filter((a) => a.choice === o).map((a) => a.team) : [];
-                const enabled = answering && activeTeam != null && !s.paused;
+                const isMineWrong = result && myChoice === o && !isRight;
+                const enabled = answering && !s.paused;
                 return (
                   <motion.button
                     key={o}
                     disabled={!enabled}
-                    onClick={G(() => pick(o))}
+                    onClick={G(() => dispatch({ type: 'ANSWER', team: st.team, choice: o, sid }))}
                     whileTap={enabled ? { scale: 0.97 } : undefined}
-                    animate={{ scale: isRight ? 1.02 : 1, opacity: result && !isRight && !isMineWrong && !pickers.length ? 0.45 : 1 }}
+                    animate={{ scale: isRight ? 1.02 : 1, opacity: result && !isRight && !isMineWrong ? 0.45 : 1 }}
                     className="flex items-center gap-5 rounded-2xl border-2 px-6 py-4 text-left disabled:cursor-default compact:gap-3 compact:rounded-xl compact:px-3 compact:py-2.5"
                     style={{
                       borderColor: isRight ? '#34d399' : isMineWrong ? '#f43f5e' : enabled ? accent + 'aa' : 'rgba(255,255,255,0.14)',
@@ -254,34 +174,16 @@ export function QuestionOverlay({ s }: { s: GameState }) {
                       {isRight ? '✓' : isMineWrong ? '✗' : String.fromCharCode(65 + i)}
                     </span>
                     <span className="min-w-0 flex-1 text-[34px] leading-tight text-white compact:text-[17px]"><RichText text={o} /></span>
-                    {pickers.length > 0 && (
-                      <span className="flex shrink-0 gap-1.5">
-                        {pickers.map((t) => <span key={t} className="h-6 w-6 rounded-full border-2 border-white/70 compact:h-4 compact:w-4" style={{ background: TEAM_COLORS[t].main }} title={s.teams[t].name} />)}
-                      </span>
-                    )}
                   </motion.button>
                 );
               })}
             </div>
 
-            {/* Result */}
             <AnimatePresence>
               {result && q && (
                 <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mt-6 rounded-2xl border-2 px-7 py-4 compact:mt-4 compact:px-4 compact:py-3"
-                  style={{ borderColor: headTone === 'good' ? '#34d399aa' : headTone === 'bad' ? '#f43f5eaa' : 'rgba(255,255,255,0.25)', background: headTone === 'good' ? 'rgba(16,185,129,0.12)' : headTone === 'bad' ? 'rgba(244,63,94,0.12)' : 'rgba(255,255,255,0.05)' }}>
+                  style={{ borderColor: tone === 'good' ? '#34d399aa' : '#f43f5eaa', background: tone === 'good' ? 'rgba(16,185,129,0.12)' : 'rgba(244,63,94,0.12)' }}>
                   <div className="font-display text-[38px] font-bold leading-tight text-white compact:text-[20px]">{headline}</div>
-                  {!single && (
-                    <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 font-display text-[22px] font-semibold compact:text-[14px]">
-                      {st.answers.map((a) => {
-                        const ok = a.choice === q.answer;
-                        return (
-                          <span key={a.team} style={{ color: TEAM_COLORS[a.team].light }}>
-                            {s.teams[a.team].name}: {a.choice == null ? 'no answer' : ok ? `✓ ${(a.ms / 1000).toFixed(1)} s` : '✗ wrong'}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
                   {q.explanation && <div className="mt-2 text-[24px] text-slate-200 compact:text-[14px]"><RichText text={q.explanation} /></div>}
                 </motion.div>
               )}
@@ -297,19 +199,17 @@ export function QuestionOverlay({ s }: { s: GameState }) {
         {/* Footer */}
         <div className="flex min-h-[100px] items-center justify-between gap-6 border-t border-white/10 bg-black/20 px-14 py-5 compact:min-h-0 compact:flex-wrap compact:gap-2 compact:px-4 compact:py-3">
           <div className="flex items-center gap-3 compact:flex-wrap compact:gap-2">
-            {answering && (st.mode === 'claim' || st.mode === 'challenge') && (
+            {answering && (st.mode === 'claim' || st.mode === 'attack' || st.mode === 'defend') && (
               <>
                 <span className="whitespace-nowrap font-display text-[24px] font-bold text-amber-200 compact:text-[17px]" title={`${team.name} energy`}>⚡{team.energy}</span>
                 <QBtn disabled={team.energy < ENERGY_COST.time} onClick={G(() => dispatch({ type: 'ADD_TIME', paid: true, sid }))}>+15 s <Cost n={ENERGY_COST.time} /></QBtn>
-                <QBtn disabled={team.energy < ENERGY_COST.replace || st.answers.length > 0} onClick={G(() => dispatch({ type: 'REPLACE_QUESTION', paid: true, sid }))}>New question <Cost n={ENERGY_COST.replace} /></QBtn>
+                <QBtn disabled={team.energy < ENERGY_COST.replace} onClick={G(() => dispatch({ type: 'REPLACE_QUESTION', paid: true, sid }))}>New question <Cost n={ENERGY_COST.replace} /></QBtn>
               </>
             )}
-            {answering && !single && (
-              <span className="font-display text-[22px] text-slate-400 compact:text-[13px]">{st.answers.length}/{st.order.length} answers locked · fastest correct wins</span>
-            )}
+            {answering && <span className="font-display text-[22px] text-slate-400 compact:text-[13px]">{MODE_LABEL[st.mode]} · tap your answer</span>}
           </div>
           {result && (
-            <BigBtn color={headTone === 'bad' ? '#475569' : accent} onClick={G(() => dispatch({ type: 'CONTINUE', sid }))}>Continue ▶ <span className="kbd">Enter</span></BigBtn>
+            <BigBtn color={tone === 'bad' ? '#475569' : accent} onClick={G(() => dispatch({ type: 'CONTINUE', sid }))}>Continue ▶ <span className="kbd">Enter</span></BigBtn>
           )}
         </div>
       </motion.div>
@@ -373,51 +273,69 @@ export function RewardReveal({ s }: { s: GameState }) {
   );
 }
 
-/* ───────────── showdown intro ───────────── */
-export function ShowdownIntro({ s }: { s: GameState }) {
-  if (s.stage.kind !== 'showdownIntro') return null;
-  const final = s.stage.final;
+/* ───────────── event intros: storm, final round, sudden death ───────────── */
+export function EventIntro({ s }: { s: GameState }) {
+  if (s.stage.kind !== 'intro') return null;
+  const st = s.stage;
+  const storm = st.variant === 'storm';
+  const team = st.team != null ? s.teams[st.team] : null;
+  const tc = st.team != null ? TEAM_COLORS[st.team] : null;
+  const glow = storm ? 'rgba(139,92,246,0.55)' : 'rgba(245,158,11,0.5)';
+  const eyebrow = storm ? `STORM ${s.stormsHeld}` : st.variant === 'final' ? 'TIME IS UP' : 'IT’S A TIE';
+  const title = storm ? <>MISCONCEPTION<br />STORM</> : st.variant === 'final' ? <>FINAL ROUND<br />GOLDEN QUESTIONS</> : <>SUDDEN<br />DEATH</>;
+  let text: React.ReactNode;
+  if (storm && team && st.territory != null) {
+    text = <>A storm of misconceptions hits the leading team, <b style={{ color: tc!.light }}>{team.name}</b>, at <b className="text-white">{WORLD.territories[st.territory].name}</b>. Answer correctly to keep it and earn +2 energy — answer wrong and it becomes neutral.</>;
+  } else if (st.variant === 'final') {
+    const order = s.goldenQueue.map((i) => s.teams[i].name).join(' → ');
+    text = <>Each team gets <b className="text-white">one Golden Question</b>. Answer it correctly to claim <b className="text-white">any neutral territory</b> on the map. The team with the fewest territories goes first: {order}.</>;
+  } else {
+    const names = (s.tie?.alive ?? []).map((i) => s.teams[i].name).join(' & ');
+    text = <><b className="text-white">{names}</b> are tied. Each answers a question in turn; a team that misses drops out, until only one team is right.</>;
+  }
   return (
     <motion.div className="absolute inset-0 z-30 flex items-center justify-center overflow-hidden bg-[#05010f]/90 compact:fixed" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      {/* beams */}
       {Array.from({ length: 14 }, (_, i) => (
         <motion.div
           key={i}
           className="absolute left-1/2 top-1/2 h-[3px] w-[1400px] origin-left"
-          style={{ rotate: `${(360 / 14) * i}deg`, background: 'linear-gradient(90deg, rgba(217,70,239,0.7), transparent)' }}
+          style={{ rotate: `${(360 / 14) * i}deg`, background: `linear-gradient(90deg, ${glow}, transparent)` }}
           initial={{ scaleX: 0, opacity: 0 }}
           animate={{ scaleX: 1, opacity: [0, 1, 0.35] }}
           transition={{ duration: 1.2, delay: 0.04 * i }}
         />
       ))}
-      <motion.div className="absolute h-[900px] w-[900px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(168,85,247,0.45), transparent 65%)' }} animate={{ scale: [0.8, 1.1, 0.95] }} transition={{ duration: 2.4, repeat: Infinity, repeatType: 'mirror' }} />
-      {/* lightning */}
-      <motion.svg viewBox="0 0 200 400" className="absolute left-[200px] top-[80px] h-[500px] compact:hidden" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0, 1, 0] }} transition={{ duration: 1.2, delay: 0.3 }}>
-        <path d="M120 0 L60 180 L110 180 L40 400 L160 140 L105 140 L150 0 Z" fill="#f0abfc" />
-      </motion.svg>
-      <motion.svg viewBox="0 0 200 400" className="absolute right-[220px] top-[380px] h-[460px] compact:hidden" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0, 1, 0] }} transition={{ duration: 1.2, delay: 0.6 }}>
-        <path d="M120 0 L60 180 L110 180 L40 400 L160 140 L105 140 L150 0 Z" fill="#93c5fd" />
-      </motion.svg>
+      <motion.div className="absolute h-[900px] w-[900px] rounded-full" style={{ background: `radial-gradient(circle, ${glow}, transparent 65%)` }} animate={{ scale: [0.8, 1.1, 0.95] }} transition={{ duration: 2.4, repeat: Infinity, repeatType: 'mirror' }} />
+      {storm && (
+        <>
+          <motion.svg viewBox="0 0 200 400" className="absolute left-[200px] top-[80px] h-[500px] compact:hidden" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0, 1, 0] }} transition={{ duration: 1.2, delay: 0.3 }}>
+            <path d="M120 0 L60 180 L110 180 L40 400 L160 140 L105 140 L150 0 Z" fill="#c4b5fd" />
+          </motion.svg>
+          <motion.svg viewBox="0 0 200 400" className="absolute right-[220px] top-[380px] h-[460px] compact:hidden" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0, 1, 0] }} transition={{ duration: 1.2, delay: 0.6 }}>
+            <path d="M120 0 L60 180 L110 180 L40 400 L160 140 L105 140 L150 0 Z" fill="#93c5fd" />
+          </motion.svg>
+        </>
+      )}
       <div className="relative text-center compact:px-4">
-        <motion.div initial={{ opacity: 0, letterSpacing: '1em' }} animate={{ opacity: 1, letterSpacing: '0.5em' }} transition={{ duration: 1 }} className="font-display text-[34px] font-semibold text-fuchsia-200 compact:text-[14px]">
-          {final ? 'THE LAST BATTLE' : `EVENT ${s.showdownsHeld + 1}`}
+        <motion.div initial={{ opacity: 0, letterSpacing: '1em' }} animate={{ opacity: 1, letterSpacing: '0.5em' }} transition={{ duration: 1 }} className={`font-display text-[34px] font-semibold compact:text-[14px] ${storm ? 'text-violet-200' : 'text-amber-200'}`}>
+          {eyebrow}
         </motion.div>
         <motion.div
           initial={{ scale: 3, opacity: 0, filter: 'blur(20px)' }}
           animate={{ scale: 1, opacity: 1, filter: 'blur(0px)' }}
           transition={{ type: 'spring', stiffness: 120, damping: 14, delay: 0.3 }}
-          className="font-display text-[150px] font-bold leading-[0.95] text-white compact:text-[52px]"
-          style={{ textShadow: '0 0 40px rgba(217,70,239,0.9), 0 0 100px rgba(99,102,241,0.7)' }}
+          className="font-display text-[130px] font-bold leading-[0.95] text-white compact:text-[44px]"
+          style={{ textShadow: `0 0 40px ${glow}, 0 0 100px ${glow}` }}
         >
-          {final ? 'FINAL' : 'PHYSICS'}<br />SHOWDOWN
+          {title}
         </motion.div>
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.1 }} className="mx-auto mt-8 max-w-[1100px] text-[34px] leading-snug text-slate-200 compact:mt-4 compact:text-[16px]">
-          All four teams answer the <b className="text-white">same challenging question</b>. The fastest correct team
-          {final ? ' claims any neutral territory — round after round until the clock runs out!' : ' claims ANY neutral territory on the map.'}
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.1 }} className="mx-auto mt-8 max-w-[1150px] text-[32px] leading-snug text-slate-200 compact:mt-4 compact:text-[16px]">
+          {text}
         </motion.div>
-        <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 }} onClick={() => dispatch({ type: 'DISMISS', sid: s.stageId })}
-          className="btn mt-12 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-14 py-5 font-display text-[36px] font-bold text-white compact:mt-6 compact:px-6 compact:py-3 compact:text-[20px] shadow-[0_0_60px_rgba(217,70,239,0.6)]">
-          Reveal the question <span className="kbd">Enter</span>
+        <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.5 }} onClick={() => dispatch({ type: 'DISMISS', sid: s.stageId })}
+          className={`btn mt-12 rounded-2xl px-14 py-5 font-display text-[36px] font-bold text-white compact:mt-6 compact:px-6 compact:py-3 compact:text-[20px] ${storm ? 'bg-gradient-to-r from-violet-500 to-indigo-500' : 'bg-gradient-to-r from-amber-500 to-orange-500'}`}
+          style={{ boxShadow: `0 0 60px ${glow}` }}>
+          {storm ? 'Face the storm' : 'Start'} <span className="kbd">Enter</span>
         </motion.button>
       </div>
     </motion.div>

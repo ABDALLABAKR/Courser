@@ -14,7 +14,7 @@ const MAX_HISTORY = 40;
 
 /** Actions that should not create an undo point. */
 const NOT_UNDOABLE = new Set<Action['type']>([
-  'MAIN_TIME_UP', 'FINAL_TIME_UP', 'TOGGLE_SOUND', 'PAUSE', 'RESUME', 'REVEAL', 'TOGGLE_MAP_EDIT', 'SET_SETTINGS',
+  'MAIN_TIME_UP', 'TOGGLE_SOUND', 'PAUSE', 'RESUME', 'REVEAL', 'TOGGLE_MAP_EDIT', 'SET_SETTINGS',
 ]);
 
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('physics-conquest-game') : null;
@@ -32,10 +32,21 @@ function load(): { state: GameState; history: GameState[] } {
         const history = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]') as GameState[];
         let restored: GameState = { ...createInitialState(settings), ...state, settings };
         // Saves from older versions had questions without answer options: return to territory selection.
-        if (restored.stage.kind === 'question' && !Array.isArray(restored.stage.options)) {
-          restored = { ...restored, stage: { kind: 'select' }, stageId: restored.stageId + 1 };
+        const KINDS = ['select', 'question', 'pick', 'reward', 'offerSecondChance', 'intro', 'result'];
+        const MODES = ['claim', 'attack', 'defend', 'storm', 'golden', 'tiebreak'];
+        const stg = restored.stage as { kind: string; mode?: string; options?: unknown };
+        const stale = !KINDS.includes(stg.kind) || (stg.kind === 'question' && (!Array.isArray(stg.options) || !MODES.includes(stg.mode ?? '')));
+        if (stale || !['endTurn', 'select', 'goldenNext'].includes(restored.afterQueue)) {
+          restored = {
+            ...restored, stage: { kind: 'select' }, stageId: restored.stageId + 1, afterQueue: 'endTurn', queue: [],
+            phase: restored.phase === 'final' ? 'playing' : restored.phase,
+          };
         }
-        return { state: restored, history: Array.isArray(history) ? history.filter((h) => h.stage?.kind !== 'question' || Array.isArray(h.stage.options)) : [] };
+        // Saves made with a smaller map: start a fresh game rather than mixing maps.
+        if (restored.territories.length !== createInitialState(settings).territories.length) {
+          return { state: createInitialState(settings), history: [] };
+        }
+        return { state: restored, history: stale ? [] : Array.isArray(history) ? history.filter((h) => h.territories?.length === restored.territories.length) : [] };
       }
     }
   } catch { /* corrupted save → fresh game */ }

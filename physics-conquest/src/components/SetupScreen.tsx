@@ -94,8 +94,7 @@ export function SetupScreen({ s, onEditor }: { s: GameState; onEditor: () => voi
             <div className="mt-5 flex flex-col gap-4 compact:mt-3 compact:gap-3">
               <Row label="Setup & instructions (min)"><NumIn value={st.setupMinutes} onChange={(v) => set({ setupMinutes: num(v, 1, 15) })} /></Row>
               <Row label="Main competition (min)"><NumIn value={st.mainMinutes} onChange={(v) => set({ mainMinutes: num(v, 1, 90) })} /></Row>
-              <Row label="Final showdown (min)"><NumIn value={st.finalMinutes} onChange={(v) => set({ finalMinutes: num(v, 1, 15) })} /></Row>
-              <Row label="Physics Showdown every … turns"><NumIn value={st.showdownEvery} onChange={(v) => set({ showdownEvery: num(v, 0, 40) })} /></Row>
+              <Row label="Misconception Storm every … turns"><NumIn value={st.showdownEvery} onChange={(v) => set({ showdownEvery: num(v, 0, 40) })} /></Row>
               <Row label="Special territories"><NumIn value={st.specialCount} onChange={(v) => set({ specialCount: num(v, 0, 12) })} /></Row>
               <div className="mt-1 font-display text-[18px] font-semibold tracking-[0.2em] text-slate-400 compact:text-[12px]">QUESTION TIMERS (SECONDS)</div>
               <div className="grid grid-cols-3 gap-3">
@@ -169,11 +168,11 @@ export function InstructionsScreen({ s }: { s: GameState }) {
   const rem = remaining(s.setupClock, now);
   const rules = [
     { icon: '◎', title: 'Expand', text: 'On your turn pick a territory bordering yours and tap your answer. It is marked instantly: correct claims the territory, wrong leaves it neutral.' },
-    { icon: '⚔', title: 'Challenge', text: 'Attack a rival\'s border territory. Both teams tap an answer to the same question; the fastest correct team wins. Capitals are protected.' },
-    { icon: '⚡', title: 'Difficulty & Energy', text: 'Easy: 1 territory. Moderate: +1 energy. Hard: up to 2 connected territories +2 energy. Spend energy on time, new questions, shields or extra turns.' },
+    { icon: '⚔', title: 'Challenge', text: 'Attack a rival\'s border territory: answer correctly, then the defenders get their own question. If they miss, the territory is yours. Capitals are protected.' },
+    { icon: '⚡', title: 'Difficulty & Energy', text: 'Each territory has a fixed difficulty: ● easy near home, ●● moderate, ●●● hard in the centre. Moderate: +1 energy. Hard: +2 energy and a bonus territory. Spend energy on time, new questions, shields or extra turns.' },
     { icon: '?', title: 'Special Territories', text: 'Glowing ◇ territories hide rewards: Double Capture, Force Field, Time Bonus, Energy Boost, Second Chance, Extra Turn or a Mystery.' },
-    { icon: '✦', title: 'Physics Showdown', text: `Every ${s.settings.showdownEvery} turns all teams answer one tough question. The winner claims ANY neutral territory on the map.` },
-    { icon: '♛', title: 'Victory', text: 'Most territories wins. Ties: most correct answers → most hard answers → a final tie-breaker question.' },
+    { icon: '⛈', title: 'Misconception Storm', text: `Every ${s.settings.showdownEvery} turns a storm hits the leading team. They answer one question: right = keep the territory +2 energy, wrong = it turns neutral.` },
+    { icon: '♛', title: 'Golden Finish', text: 'When time is up, each team gets one Golden Question to claim any territory. Most territories wins; ties go to most correct answers, then sudden death.' },
   ];
   return (
     <div className="relative h-full w-full bg-lab grid-lines compact:h-auto compact:min-h-full">
@@ -207,7 +206,7 @@ export function InstructionsScreen({ s }: { s: GameState }) {
         </div>
         <div className="mt-8 flex items-center justify-between compact:mt-5 compact:flex-col-reverse compact:items-stretch compact:gap-3">
           <button onClick={() => dispatch({ type: 'BACK_TO_SETUP' })} className="btn rounded-xl border border-white/15 px-6 py-3 font-display text-[24px] text-slate-200 compact:text-[16px]">← Back to setup</button>
-          <div className="text-[22px] text-slate-400 compact:text-center compact:text-[13px]">Timeline: {s.settings.mainMinutes} min competition · {s.settings.finalMinutes} min final showdown · results</div>
+          <div className="text-[22px] text-slate-400 compact:text-center compact:text-[13px]">Timeline: {s.settings.mainMinutes} min competition · Golden Question round · results</div>
           <motion.button
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}

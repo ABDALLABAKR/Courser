@@ -1,10 +1,10 @@
 import { Delaunay } from 'd3-delaunay';
 import { mulberry32 } from './rng';
-import type { Territory } from '../types';
+import type { Difficulty, Territory } from '../types';
 
 export const MAP_W = 1400;
 export const MAP_H = 900;
-export const TERRITORY_COUNT = 40;
+export const TERRITORY_COUNT = 60;
 
 type Pt = [number, number];
 
@@ -17,6 +17,10 @@ const NAMES = [
   'Hubble Plateau', 'Lorentz Gulf', 'Bernoulli Falls', 'Torricelli Pass', 'Celsius Lakes',
   'Einstein Reach', 'Noether Vale', 'Hawking Expanse', 'Meitner Hills', 'Dalton Barrens',
   'Leibniz Wilds', 'Euler Heath', 'Snell Strait', 'Young Meadows', 'Ørsted Bluffs',
+  'Avogadro Shoals', 'Brahe Point', 'Cavendish Grove', 'Descartes Ridge', 'Fourier Sands',
+  'Gauss Fields', 'Henry Wetlands', 'Joliot Ford', 'Laplace Rise', 'Mach Flats',
+  'Millikan Range', 'Ohm Terraces', 'Pauli Cove', 'Raman Valley', 'Rayleigh Bay',
+  'Salam Oasis', 'Stokes Weald', 'Thomson Isle', 'Weber Plains', 'Zeeman Point',
 ];
 
 /** The coastline: a noisy superellipse so the continent has four real corners. */
@@ -152,7 +156,7 @@ export function generateMap(seed = 20261129): WorldMap {
   while (seeds.length < TERRITORY_COUNT && guard++ < 100000) {
     const p: Pt = [rand() * MAP_W, rand() * MAP_H];
     if (!pointInPolygon(p, coast)) continue;
-    if (seeds.some((s) => Math.hypot(s[0] - p[0], s[1] - p[1]) < 120)) continue;
+    if (seeds.some((s) => Math.hypot(s[0] - p[0], s[1] - p[1]) < 92)) continue;
     seeds.push(p);
   }
   while (seeds.length < TERRITORY_COUNT) {
@@ -203,6 +207,7 @@ export function generateMap(seed = 20261129): WorldMap {
       cy: c[1],
       neighbors: neighbors[i].sort((a, b) => a - b),
       area: Math.abs(signedArea(warped)),
+      difficulty: 'easy' as Difficulty,
     };
   });
 
@@ -219,6 +224,23 @@ export function generateMap(seed = 20261129): WorldMap {
       .sort((a, b) => d(a) - d(b))[0];
     used.add(second.id);
     return { capital: capital.id, second: second.id };
+  });
+
+  // Each territory's question difficulty is fixed by how far it is from the nearest starting territory:
+  // close to home = easy, the middle ring = moderate, the heartland of the continent = hard.
+  const dist = territories.map(() => Infinity);
+  const queue: number[] = [];
+  for (const c of corners) for (const id of [c.capital, c.second]) { dist[id] = 0; queue.push(id); }
+  while (queue.length) {
+    const id = queue.shift()!;
+    for (const n of territories[id].neighbors) if (dist[n] > dist[id] + 1) { dist[n] = dist[id] + 1; queue.push(n); }
+  }
+  // Rank by distance (ties: closer to the centre = harder): ~40 % easy, ~35 % moderate, ~25 % hard.
+  const centre = (t: Territory) => Math.hypot(t.cx - MAP_W / 2, (t.cy - MAP_H / 2) * 1.4);
+  const ranked = territories.filter((t) => dist[t.id] > 0).sort((a, b) => dist[a.id] - dist[b.id] || centre(b) - centre(a));
+  ranked.forEach((t, i) => {
+    const f = i / ranked.length;
+    t.difficulty = f < 0.4 ? 'easy' : f < 0.75 ? 'moderate' : 'hard';
   });
 
   return { territories, coast: toPath(densify(coast, 9).map(warp)), corners };

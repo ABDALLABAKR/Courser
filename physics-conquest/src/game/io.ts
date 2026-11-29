@@ -188,7 +188,7 @@ export function exportResults(s: GameState, format: 'csv' | 'json') {
       winner: s.winner != null ? s.teams[s.winner].name : null,
       standings: rows,
       turns: s.regularTurns,
-      showdowns: s.showdownsHeld,
+      storms: s.stormsHeld,
       log: [...s.log].reverse().map((l) => ({ time: new Date(l.t).toLocaleTimeString(), event: l.text })),
     }, null, 2), 'application/json');
   } else {

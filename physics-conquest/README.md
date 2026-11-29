@@ -2,7 +2,7 @@
 
 A territory-conquest physics quiz game for a **Grade 10 classroom**: four teams, one smartboard, one 40-minute lesson.
 The teacher runs everything from the board (or from a second "teacher console" window), and students compete to
-conquer a 40-territory continent by answering physics questions.
+conquer a 60-territory continent by answering physics questions.
 
 Built with **React + TypeScript + Tailwind CSS + Framer Motion + KaTeX**, with an SVG map. Everything runs in the
 browser and is stored in `localStorage`. There are no accounts, servers or paid APIs, and it works offline.
@@ -30,8 +30,8 @@ computer or a USB stick. Double-click it. It runs in any modern browser (Chrome 
 | Time | Phase | What happens |
 |---|---|---|
 | 5 min | **Setup & instructions** | Rename teams, choose categories, show the rules screen (it has its own countdown). |
-| 30 min | **Main competition** | Teams take turns in a fixed order. A *Physics Showdown* runs every 8 turns. |
-| 3 min | **Final showdown** | Starts automatically when the main clock runs out. The current round is finished first, so every team gets the same number of regular turns. |
+| 30 min | **Main competition** | Teams take turns in a fixed order. A *Misconception Storm* hits the leading team every 8 turns. |
+| ~3 min | **Golden Questions** | Starts automatically when the main clock runs out. The current round is finished first, so every team gets the same number of regular turns. Then each team answers one Golden Question. |
 | 2 min | **Results** | Victory screen: trophy, confetti, final map, rankings and accuracy. Results can be exported. |
 
 All durations can be changed on the setup screen.
@@ -40,32 +40,35 @@ All durations can be changed on the setup screen.
 
 * Each team starts with **two adjacent territories in its own corner**. One of them is a **capital (♛)**, which can never be
   captured, so no team can be eliminated.
-* Every question is multiple choice. Teams **tap their answer** and the game marks it automatically: there is no
-  "correct / incorrect" button. The result, the right answer and the explanation are shown; press **Continue**.
-  Running out of time counts as a wrong answer.
+* Every question is multiple choice. The team **taps its answer** and the game marks it automatically, then shows the
+  right answer and the explanation; press **Continue**. Running out of time counts as a wrong answer.
+* **Difficulty is automatic.** Every territory has a fixed difficulty shown by coloured dots on the map:
+  ● easy near the starting corners, ●● moderate in the middle ring, ●●● hard in the heart of the continent.
+
+  | Level | Timer | Reward for a claim |
+  |---|---|---|
+  | Easy | 15 s | Capture the territory |
+  | Moderate | 30 s | Capture it and gain 1 energy |
+  | Hard | 45 s | Capture it, gain 2 energy and capture one more connected neutral territory |
+
 * On its turn a team picks a territory that **borders its own land**:
   * **Neutral**: answer correctly to claim it. A wrong answer leaves it neutral and the turn passes.
-  * **Enemy (⚔)**: a *challenge*. Both teams answer the same question: each team taps its name, then its
-    answer (answers stay hidden until everyone has answered). The **fastest correct** team wins; if neither is
-    right, nothing changes. An exact tie in time goes to the defender.
-* **Difficulty** (the team chooses):
-
-  | Level | Timer | Reward |
-  |---|---|---|
-  | Easy | 15 s | Capture 1 territory |
-  | Moderate | 30 s | Capture 1 territory and gain 1 energy |
-  | Hard | 45 s | Capture up to 2 connected neutral territories (a bonus pick) and gain 2 energy. In a challenge, take the enemy territory. |
-
+  * **Enemy (⚔)**: an *attack*, played in turns (no race). The attacker answers first; a wrong answer ends the attack.
+    If they are right, the **defender gets their own question**: right, they keep the territory; wrong, the attacker takes it.
 * **Energy** can be spent on: **2⚡** +15 s · **3⚡** replace the question · **4⚡** shield a territory for one round ·
   **5⚡** extra turn.
 * **Special territories (◇)** hide a reward until they are captured: Double Capture, Force Field, Time Bonus (+15 s),
   Energy Boost (+3⚡), Second Chance, Extra Turn, or Mystery (a random power-up). They are never placed next to
-  starting territories, and there are only 8 by default, so knowledge matters more than luck.
-* **Physics Showdown** (every 8 completed turns): all four teams answer the same hard question the same way
-  (tap your team, then your answer). The fastest correct team claims **any** neutral territory on the map; every team
-  that answered correctly still gets credit in its statistics.
+  starting territories.
+* **Misconception Storm** (every 8 completed turns): a storm strikes one border territory of the **leading team**
+  (never a capital or a shielded territory). That team answers one moderate question: right, they keep it and gain 2 energy;
+  wrong, the territory becomes neutral. It keeps the leader honest and gives the other teams a way back.
+* **Golden Questions** (the final round): when the main time is up, each team answers one hard Golden Question, the team
+  with the fewest territories first. A right answer lets the team claim **any** neutral territory (or, if none are left,
+  any unprotected enemy territory).
 * **Winning**: the most territories wins. Ties are broken by ① the most correct answers, then ② the most hard answers, then
-  ③ a tie-breaker question.
+  ③ **sudden death**: the tied teams answer a question each, in turn; teams that miss drop out (unless every team misses),
+  until one team is left.
 
 ## Teacher controls
 
@@ -73,7 +76,7 @@ Open the panel with **☰** (top right) or press **T**. For a separate screen, c
 That opens a second window kept in sync with the smartboard. Put it on your laptop screen: it always shows the correct answer.
 
 The panel lets you start, pause and resume the game; override the automatic marking if something goes wrong
-(mark correct or incorrect, pick a winner); replace questions or change their difficulty; add time; skip a turn; trigger a showdown; start the final;
+(mark the current answer correct or incorrect); replace questions or change their difficulty; add time; skip a turn; trigger a misconception storm; start the final;
 end the competition; reset the game; **undo** the last action; rename teams; adjust energy and power-ups; **set territory
 ownership** (click the map in edit mode, or use the drop-down); open the **question editor**; and export results as CSV or JSON.
 
@@ -86,10 +89,9 @@ you can *hold* the peek button to see it privately.
 |---|---|
 | Space | Pause / resume |
 | A – D or 1 – 4 | Answer a single-team question |
-| 1 / 2 / 3 | Easy / moderate / hard (on the difficulty screen) |
 | N | Replace question (free) |
 | + | Add 15 seconds (free) |
-| Enter | Continue after the result / reveal showdown question |
+| Enter | Continue after the result / start a storm or the final round |
 | Esc | Cancel / close |
 | Ctrl+Z or U | Undo |
 | M | Mute |

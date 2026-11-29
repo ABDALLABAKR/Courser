@@ -12,11 +12,10 @@ import { useNow } from '../hooks/useNow';
 
 export const SHORTCUTS: [string, string][] = [
   ['Space', 'Pause / resume'],
-  ['A – D or 1 – 4', 'Answer a team\'s own question'],
-  ['1 / 2 / 3', 'Easy / moderate / hard (difficulty screen)'],
+  ['A – D or 1 – 4', 'Tap answer A, B, C or D'],
   ['N', 'Replace question (free)'],
   ['+', 'Add 15 seconds (free)'],
-  ['Enter', 'Continue after the result / reveal showdown'],
+  ['Enter', 'Continue after the result / start a storm or final round'],
   ['Esc', 'Cancel selection / close panels'],
   ['Ctrl+Z or U', 'Undo last action'],
   ['M', 'Mute / unmute'],
@@ -69,8 +68,8 @@ export function TeacherControls({ s, consoleMode, onEditor, onClose, onFullscree
     if (s.phase === 'setup') return 'Setting up teams & categories';
     if (s.phase === 'instructions') return `Instructions · ${fmt(remaining(s.setupClock, now))} left`;
     if (s.phase === 'results') return `Finished — ${s.winner != null ? s.teams[s.winner].name : ''} wins`;
-    const clock = s.phase === 'final' ? s.finalClock : s.mainClock;
-    return `${s.phase === 'final' ? 'Final showdown' : `${s.teams[s.currentTeam].name}'s turn`} · ${fmt(remaining(clock, now))} left${s.paused ? ' · PAUSED' : ''}`;
+    if (s.phase === 'final') return `${s.tie ? 'Sudden death' : 'Golden Questions'} · ${s.teams[s.currentTeam].name}${s.paused ? ' · PAUSED' : ''}`;
+    return `${s.teams[s.currentTeam].name}'s turn · ${fmt(remaining(s.mainClock, now))} left${s.paused ? ' · PAUSED' : ''}`;
   })();
 
   return (
@@ -92,8 +91,8 @@ export function TeacherControls({ s, consoleMode, onEditor, onClose, onFullscree
               : <B tone="warn" onClick={() => dispatch({ type: 'PAUSE' })}>❚❚ Pause</B>)}
             <B disabled={!canUndo} onClick={undo} title="Ctrl+Z">↶ Undo last action</B>
             {s.phase === 'playing' && <B onClick={() => dispatch({ type: 'SKIP_TURN', sid })}>⏭ Skip / end turn</B>}
-            {s.phase === 'playing' && st.kind === 'select' && <B onClick={() => dispatch({ type: 'TRIGGER_SHOWDOWN' })}>✦ Showdown now</B>}
-            {s.phase === 'playing' && <B onClick={() => void askConfirm('Start the FINAL showdown now?', { ok: 'Start final' }).then((ok) => ok && dispatch({ type: 'START_FINAL' }))}>⚡ Start final showdown</B>}
+            {s.phase === 'playing' && st.kind === 'select' && <B onClick={() => dispatch({ type: 'TRIGGER_STORM' })}>⛈ Misconception storm now</B>}
+            {s.phase === 'playing' && <B onClick={() => void askConfirm('Start the final round (Golden Questions) now?', { ok: 'Start final round' }).then((ok) => ok && dispatch({ type: 'START_FINAL' }))}>★ Start final round</B>}
             {live && <B tone="bad" onClick={() => void askConfirm('End the competition now and show results?', { ok: 'End competition', danger: true }).then((ok) => ok && dispatch({ type: 'END_GAME' }))}>■ End competition</B>}
             <B onClick={() => dispatch({ type: 'TOGGLE_SOUND' })}>{s.settings.sound ? '🔊 Sound on' : '🔇 Sound off'}</B>
             {onFullscreen && <B onClick={onFullscreen}>⛶ Full screen</B>}
@@ -123,21 +122,8 @@ export function TeacherControls({ s, consoleMode, onEditor, onClose, onFullscree
             </div>
             <div className="mt-3 text-[12px] text-slate-400">Answers are marked automatically. Override only if needed:</div>
             <div className="mt-1.5 flex flex-wrap gap-2">
-              {st.mode === 'claim' && <>
-                <B tone="good" onClick={() => dispatch({ type: 'MARK', correct: true, sid })}>✓ Correct</B>
-                <B tone="bad" onClick={() => dispatch({ type: 'MARK', correct: false, sid })}>✗ Incorrect</B>
-              </>}
-              {st.mode === 'challenge' && <>
-                <B tone="good" onClick={() => dispatch({ type: 'CHALLENGE_RESULT', winner: 'challenger', sid })}>⚔ {s.teams[st.team].name} wins</B>
-                <B tone="primary" onClick={() => dispatch({ type: 'CHALLENGE_RESULT', winner: 'defender', sid })}>🛡 {s.teams[st.defender!].name} defends</B>
-                <B onClick={() => dispatch({ type: 'CHALLENGE_RESULT', winner: 'none', sid })}>Neither</B>
-              </>}
-              {(st.mode === 'showdown' || st.mode === 'final' || st.mode === 'tiebreak') && <>
-                {(st.mode === 'tiebreak' ? st.contenders ?? [] : [0, 1, 2, 3]).map((i) => (
-                  <button key={i} onClick={() => dispatch({ type: 'GROUP_RESULT', team: i, sid })} className="btn rounded-lg px-3 py-2 text-[14px] font-semibold text-white" style={{ background: TEAM_COLORS[i].main }}>{s.teams[i].name}</button>
-                ))}
-                <B onClick={() => dispatch({ type: 'GROUP_RESULT', team: null, sid })}>No winner</B>
-              </>}
+              <B tone="good" onClick={() => dispatch({ type: 'MARK', correct: true, sid })}>✓ {s.teams[st.team].name} correct</B>
+              <B tone="bad" onClick={() => dispatch({ type: 'MARK', correct: false, sid })}>✗ {s.teams[st.team].name} incorrect</B>
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
               <B onClick={() => dispatch({ type: 'REPLACE_QUESTION', paid: false, sid })}>↻ Replace question</B>
@@ -157,15 +143,11 @@ export function TeacherControls({ s, consoleMode, onEditor, onClose, onFullscree
           </Section>
         )}
 
-        {(st.kind === 'reward' || st.kind === 'showdownIntro' || st.kind === 'pick' || st.kind === 'difficulty' || st.kind === 'offerSecondChance') && live && (
+        {(st.kind === 'reward' || st.kind === 'intro' || st.kind === 'pick' || st.kind === 'offerSecondChance') && live && (
           <Section title="CURRENT STEP">
             <div className="flex flex-wrap gap-2">
-              {(st.kind === 'reward' || st.kind === 'showdownIntro') && <B tone="primary" onClick={() => dispatch({ type: 'DISMISS', sid })}>Continue ▶</B>}
+              {(st.kind === 'reward' || st.kind === 'intro') && <B tone="primary" onClick={() => dispatch({ type: 'DISMISS', sid })}>Continue ▶</B>}
               {st.kind === 'pick' && <B onClick={() => dispatch({ type: 'SKIP_PICK', sid })}>Skip this pick</B>}
-              {st.kind === 'difficulty' && (['easy', 'moderate', 'hard'] as Difficulty[]).map((d) => (
-                <B key={d} onClick={() => dispatch({ type: 'CHOOSE_DIFFICULTY', difficulty: d, sid })}>{DIFFICULTY_INFO[d].label}</B>
-              ))}
-              {st.kind === 'difficulty' && <B onClick={() => dispatch({ type: 'CANCEL', sid })}>Cancel</B>}
               {st.kind === 'offerSecondChance' && <>
                 <B tone="primary" onClick={() => dispatch({ type: 'SECOND_CHANCE', accept: true, sid })}>Use second chance</B>
                 <B onClick={() => dispatch({ type: 'SECOND_CHANCE', accept: false, sid })}>Decline</B>
