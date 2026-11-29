@@ -26,7 +26,12 @@ function load(): { state: GameState; history: GameState[] } {
       if (state.v === 1 && state.territories?.length) {
         const settings = { ...DEFAULT_SETTINGS, ...state.settings };
         const history = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]') as GameState[];
-        return { state: { ...createInitialState(settings), ...state, settings }, history };
+        let restored: GameState = { ...createInitialState(settings), ...state, settings };
+        // Saves from older versions had questions without answer options: return to territory selection.
+        if (restored.stage.kind === 'question' && !Array.isArray(restored.stage.options)) {
+          restored = { ...restored, stage: { kind: 'select' }, stageId: restored.stageId + 1 };
+        }
+        return { state: restored, history: Array.isArray(history) ? history.filter((h) => h.stage?.kind !== 'question' || Array.isArray(h.stage.options)) : [] };
       }
     }
   } catch { /* corrupted save → fresh game */ }

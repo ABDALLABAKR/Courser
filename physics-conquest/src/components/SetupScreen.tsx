@@ -168,8 +168,8 @@ export function InstructionsScreen({ s }: { s: GameState }) {
   const now = useNow(500);
   const rem = remaining(s.setupClock, now);
   const rules = [
-    { icon: '◎', title: 'Expand', text: 'On your turn pick a territory bordering yours. Answer correctly to claim it. Wrong? It stays neutral and the turn passes.' },
-    { icon: '⚔', title: 'Challenge', text: 'Attack a rival\'s border territory. Both teams answer the same question — the teacher picks the winner. Capitals are protected.' },
+    { icon: '◎', title: 'Expand', text: 'On your turn pick a territory bordering yours and tap your answer. It is marked instantly: correct claims the territory, wrong leaves it neutral.' },
+    { icon: '⚔', title: 'Challenge', text: 'Attack a rival\'s border territory. Both teams tap an answer to the same question; the fastest correct team wins. Capitals are protected.' },
     { icon: '⚡', title: 'Difficulty & Energy', text: 'Easy: 1 territory. Moderate: +1 energy. Hard: up to 2 connected territories +2 energy. Spend energy on time, new questions, shields or extra turns.' },
     { icon: '?', title: 'Special Territories', text: 'Glowing ◇ territories hide rewards: Double Capture, Force Field, Time Bonus, Energy Boost, Second Chance, Extra Turn or a Mystery.' },
     { icon: '✦', title: 'Physics Showdown', text: `Every ${s.settings.showdownEvery} turns all teams answer one tough question. The winner claims ANY neutral territory on the map.` },

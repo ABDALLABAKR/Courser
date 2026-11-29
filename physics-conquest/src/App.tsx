@@ -256,20 +256,18 @@ function useHotkeys(o: {
       return;
     }
     if (st.kind === 'question') {
-      if (k === 'r') return dispatch({ type: 'REVEAL', show: !st.revealed });
+      if (st.step === 'result') {
+        if (k === 'enter') dispatch({ type: 'CONTINUE', sid });
+        return;
+      }
       if (k === 'n') return dispatch({ type: 'REPLACE_QUESTION', paid: false, sid });
       if (k === '+' || k === '=') return dispatch({ type: 'ADD_TIME', paid: false, sid });
-      if (st.mode === 'claim') {
-        if (k === 'c') return dispatch({ type: 'MARK', correct: true, sid });
-        if (k === 'x') return dispatch({ type: 'MARK', correct: false, sid });
-      } else if (st.mode === 'challenge') {
-        if (k === '1') return dispatch({ type: 'CHALLENGE_RESULT', winner: 'challenger', sid });
-        if (k === '2') return dispatch({ type: 'CHALLENGE_RESULT', winner: 'defender', sid });
-        if (k === '0') return dispatch({ type: 'CHALLENGE_RESULT', winner: 'none', sid });
-      } else {
-        if (['1', '2', '3', '4'].includes(k)) return dispatch({ type: 'GROUP_RESULT', team: Number(k) - 1, sid });
-        if (k === '0') return dispatch({ type: 'GROUP_RESULT', team: null, sid });
+      // single-team questions: A–D or 1–4 answers directly
+      if (st.order.length === 1) {
+        const idx = 'abcdef'.indexOf(k) >= 0 ? 'abcdef'.indexOf(k) : ['1', '2', '3', '4', '5', '6'].indexOf(k);
+        if (idx >= 0 && st.options[idx]) return dispatch({ type: 'ANSWER', team: st.order[0], choice: st.options[idx], sid });
       }
+      return;
     }
     if (k === 'enter') {
       if (st.kind === 'reward' || st.kind === 'showdownIntro') dispatch({ type: 'DISMISS', sid });

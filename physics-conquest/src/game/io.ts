@@ -87,6 +87,8 @@ export function importFromText(text: string, filename: string): ImportResult {
     if (!text) return errors.push(`${where}: missing question text`);
     if (!category) return errors.push(`${where}: unknown category "${raw.category}"`);
     if (!answer) return errors.push(`${where}: missing answer`);
+    if ((options?.length ?? 0) < 2) return errors.push(`${where}: needs at least 2 answer options (A|B|C|D) so it can be marked automatically`);
+    if (!options!.includes(answer)) return errors.push(`${where}: the answer must match one of the options (or be its letter)`);
     const tl = Number(raw.timeLimit ?? raw.time ?? 0);
     questions.push({
       id: '', text, category, type, options: options?.length ? options : undefined, answer,
@@ -124,7 +126,7 @@ export function importFromText(text: string, filename: string): ImportResult {
 export const CSV_TEMPLATE = toCSV([
   ['text', 'category', 'difficulty', 'type', 'options', 'answer', 'explanation', 'image', 'timeLimit'],
   ['What is the SI unit of force?', 'forces', 'easy', 'mc', 'joule|newton|watt|pascal', 'B', 'Named after Isaac Newton', '', ''],
-  ['Find the pressure when $F = 50\\ \\text{N}$ acts on $2\\ \\text{m}^2$.', 'pressure', 'moderate', 'calc', '', '$25\\ \\text{Pa}$', '$P = F/A$', '', '40'],
+  ['Find the pressure when $F = 50\\ \\text{N}$ acts on $2\\ \\text{m}^2$.', 'pressure', 'moderate', 'calc', '$25\\ \\text{Pa}$|$100\\ \\text{Pa}$|$52\\ \\text{Pa}$|$0.04\\ \\text{Pa}$', 'A', '$P = F/A$', '', '40'],
 ]);
 
 export function download(filename: string, content: string, type = 'text/plain') {

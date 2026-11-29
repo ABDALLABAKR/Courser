@@ -87,6 +87,10 @@ export interface QuestionStage {
   revealed: boolean;
   secondChanceUsed: boolean;
   contenders?: number[]; // for tiebreak
+  options: string[]; // answer options in the (shuffled) order shown
+  order: number[]; // teams that answer this question
+  answers: { team: number; choice: string | null; ms: number }[];
+  step: 'answering' | 'result';
 }
 
 export type PickReason = 'hardBonus' | 'doubleCapture' | 'showdown' | 'final' | 'shield';

@@ -12,13 +12,11 @@ import { useNow } from '../hooks/useNow';
 
 export const SHORTCUTS: [string, string][] = [
   ['Space', 'Pause / resume'],
-  ['C / X', 'Mark correct / incorrect'],
-  ['1 – 4', 'Pick winner (challenge: 1 challenger, 2 defender)'],
-  ['0', 'No winner'],
-  ['R', 'Reveal / hide answer'],
+  ['A – D or 1 – 4', 'Answer a team\'s own question'],
+  ['1 / 2 / 3', 'Easy / moderate / hard (difficulty screen)'],
   ['N', 'Replace question (free)'],
   ['+', 'Add 15 seconds (free)'],
-  ['Enter', 'Continue / reveal showdown'],
+  ['Enter', 'Continue after the result / reveal showdown'],
   ['Esc', 'Cancel selection / close panels'],
   ['Ctrl+Z or U', 'Undo last action'],
   ['M', 'Mute / unmute'],
@@ -123,7 +121,8 @@ export function TeacherControls({ s, consoleMode, onEditor, onClose, onFullscree
                 </button>
               )}
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 text-[12px] text-slate-400">Answers are marked automatically. Override only if needed:</div>
+            <div className="mt-1.5 flex flex-wrap gap-2">
               {st.mode === 'claim' && <>
                 <B tone="good" onClick={() => dispatch({ type: 'MARK', correct: true, sid })}>✓ Correct</B>
                 <B tone="bad" onClick={() => dispatch({ type: 'MARK', correct: false, sid })}>✗ Incorrect</B>
@@ -141,7 +140,6 @@ export function TeacherControls({ s, consoleMode, onEditor, onClose, onFullscree
               </>}
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
-              <B onClick={() => dispatch({ type: 'REVEAL', show: !st.revealed })}>{st.revealed ? 'Hide answer on screen' : 'Reveal answer on screen'}</B>
               <B onClick={() => dispatch({ type: 'REPLACE_QUESTION', paid: false, sid })}>↻ Replace question</B>
               <B onClick={() => dispatch({ type: 'ADD_TIME', paid: false, sid })}>+15 s</B>
             </div>

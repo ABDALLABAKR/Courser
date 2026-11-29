@@ -171,3 +171,93 @@ describe('game flow', () => {
     expect(s.stage.timer.startedAt).toBe(now);
   });
 });
+
+describe('automatic marking', () => {
+  const answerOf = (s: GameState) => {
+    if (s.stage.kind !== 'question') throw new Error('not a question');
+    return BUILT_IN_QUESTIONS.find((q) => q.id === (s.stage as { questionId: string }).questionId)!.answer;
+  };
+  const wrongOf = (s: GameState) => {
+    if (s.stage.kind !== 'question') throw new Error('not a question');
+    return s.stage.options.find((o) => o !== answerOf(s))!;
+  };
+
+  it('every built-in question has its answer among 2+ unique options', () => {
+    for (const q of BUILT_IN_QUESTIONS) {
+      expect(q.options!.length).toBeGreaterThanOrEqual(2);
+      expect(q.options).toContain(q.answer);
+      expect(new Set(q.options).size).toBe(q.options!.length);
+    }
+  });
+
+  it('claims the territory when the team taps the right option', () => {
+    let s = started();
+    const target = validTargets(s, 0).neutral.find((id) => !s.territories[id].special)!;
+    s = run(s, (x) => ({ type: 'SELECT_TERRITORY', id: target, sid: x.stageId }));
+    s = run(s, (x) => ({ type: 'CHOOSE_DIFFICULTY', difficulty: 'easy', sid: x.stageId }));
+    s = run(s, (x) => ({ type: 'ANSWER', team: 0, choice: answerOf(x), sid: x.stageId }));
+    expect(s.stage).toMatchObject({ kind: 'question', step: 'result' });
+    expect(s.territories[target].owner).toBeNull(); // shown first, applied on Continue
+    s = run(s, (x) => ({ type: 'CONTINUE', sid: x.stageId }));
+    expect(s.territories[target].owner).toBe(0);
+    expect(s.teams[0].correct).toBe(1);
+    expect(s.currentTeam).toBe(1);
+  });
+
+  it('leaves it neutral on a wrong tap, and on time-out', () => {
+    let s = started();
+    const target = validTargets(s, 0).neutral[0];
+    s = run(s, (x) => ({ type: 'SELECT_TERRITORY', id: target, sid: x.stageId }));
+    s = run(s, (x) => ({ type: 'CHOOSE_DIFFICULTY', difficulty: 'easy', sid: x.stageId }));
+    s = run(s, (x) => ({ type: 'ANSWER', team: 0, choice: wrongOf(x), sid: x.stageId }));
+    s = run(s, (x) => ({ type: 'CONTINUE', sid: x.stageId }));
+    expect(s.territories[target].owner).toBeNull();
+    expect(s.teams[0].attempted).toBe(1);
+    // Blue times out
+    const t2 = validTargets(s, 1).neutral[0];
+    s = run(s, (x) => ({ type: 'SELECT_TERRITORY', id: t2, sid: x.stageId }));
+    s = run(s, (x) => ({ type: 'CHOOSE_DIFFICULTY', difficulty: 'easy', sid: x.stageId }));
+    const early = run(s, (x) => ({ type: 'TIME_UP', sid: x.stageId }));
+    expect(early).toBe(s); // ignored while time remains
+    now += 60_000;
+    s = run(s, (x) => ({ type: 'TIME_UP', sid: x.stageId }));
+    expect(s.stage).toMatchObject({ step: 'result' });
+    s = run(s, (x) => ({ type: 'CONTINUE', sid: x.stageId }));
+    expect(s.territories[t2].owner).toBeNull();
+    expect(s.currentTeam).toBe(2);
+  });
+
+  it('gives a showdown to the fastest correct team', () => {
+    let s = started();
+    s = run(s, { type: 'TRIGGER_SHOWDOWN' });
+    s = run(s, (x) => ({ type: 'DISMISS', sid: x.stageId }));
+    s = run(s, (x) => ({ type: 'ANSWER', team: 2, choice: wrongOf(x), sid: x.stageId }));
+    now += 2000;
+    s = run(s, (x) => ({ type: 'ANSWER', team: 3, choice: answerOf(x), sid: x.stageId }));
+    now += 2000;
+    s = run(s, (x) => ({ type: 'ANSWER', team: 1, choice: answerOf(x), sid: x.stageId }));
+    // duplicate answer from the same team is ignored
+    expect(run(s, (x) => ({ type: 'ANSWER', team: 1, choice: answerOf(x), sid: x.stageId }))).toBe(s);
+    expect(s.stage).toMatchObject({ step: 'answering' });
+    s = run(s, (x) => ({ type: 'ANSWER', team: 0, choice: wrongOf(x), sid: x.stageId }));
+    expect(s.stage).toMatchObject({ step: 'result' });
+    s = run(s, (x) => ({ type: 'CONTINUE', sid: x.stageId }));
+    expect(s.stage).toMatchObject({ kind: 'pick', reason: 'showdown', team: 3 });
+    expect(s.teams[1].correct).toBe(1); // still credited for a correct answer
+    expect(s.teams[2].correct).toBe(0);
+  });
+
+  it('lets the defender keep a challenged territory when only they are right', () => {
+    let s = started();
+    const victim = WORLD.corners[1].second;
+    const nb = WORLD.territories[victim].neighbors.find((n) => s.territories[n].owner == null)!;
+    s = run(s, { type: 'SET_OWNER', id: nb, owner: 0 });
+    s = run(s, (x) => ({ type: 'SELECT_TERRITORY', id: victim, sid: x.stageId }));
+    s = run(s, (x) => ({ type: 'CHOOSE_DIFFICULTY', difficulty: 'moderate', sid: x.stageId }));
+    s = run(s, (x) => ({ type: 'ANSWER', team: 0, choice: wrongOf(x), sid: x.stageId }));
+    s = run(s, (x) => ({ type: 'ANSWER', team: 1, choice: answerOf(x), sid: x.stageId }));
+    s = run(s, (x) => ({ type: 'CONTINUE', sid: x.stageId }));
+    expect(s.territories[victim].owner).toBe(1);
+    expect(s.teams[1].correct).toBe(1);
+  });
+});

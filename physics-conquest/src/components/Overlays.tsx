@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { Difficulty, GameState, QuestionStage } from '../types';
 import { CATEGORY_NAME, DIFFICULTY_INFO, TEAM_COLORS } from '../data/categories';
-import { ENERGY_COST, SPECIAL_INFO } from '../game/reducer';
+import { autoOutcome, ENERGY_COST, SPECIAL_INFO } from '../game/reducer';
 import { WORLD } from '../game/mapgen';
 import { dispatch } from '../game/store';
 import { getQuestion } from '../game/library';
@@ -37,7 +37,7 @@ export function DifficultyPicker({ s }: { s: GameState }) {
             <div className="mt-2 font-display text-[60px] font-bold leading-tight text-white compact:text-[26px]">Claim {WORLD.territories[target].name}</div>
           )}
           <div className="mt-2 text-[26px] text-slate-300 compact:text-[15px]">
-            {challenge ? 'Both teams answer the same question at the same time. The teacher picks the winner.' : 'Choose your question difficulty.'}
+            {challenge ? 'Both teams answer the same question. The fastest correct answer wins; if neither is right, nothing changes.' : 'Choose your question difficulty.'}
           </div>
         </div>
         <div className="mt-10 grid grid-cols-3 gap-8 compact:mt-5 compact:grid-cols-1 compact:gap-3">
@@ -75,7 +75,7 @@ export function DifficultyPicker({ s }: { s: GameState }) {
 }
 
 /* ───────────── timer ring ───────────── */
-function TimerRing({ st, paused }: { st: QuestionStage; paused: boolean }) {
+function TimerRing({ st, paused, sid }: { st: QuestionStage; paused: boolean; sid: number }) {
   const now = useNow(100);
   const rem = remaining(st.timer, now);
   const frac = st.timer.durationMs ? rem / st.timer.durationMs : 0;
@@ -89,11 +89,12 @@ function TimerRing({ st, paused }: { st: QuestionStage; paused: boolean }) {
       lastTick.current = secs;
       window.dispatchEvent(new CustomEvent('pc-sound', { detail: 'tick' }));
     }
-    if (rem <= 0 && doneFor.current !== key) {
+    if (rem <= 0 && doneFor.current !== key && st.step === 'answering') {
       doneFor.current = key;
       window.dispatchEvent(new CustomEvent('pc-sound', { detail: 'timeup' }));
+      dispatch({ type: 'TIME_UP', sid });
     }
-  }, [secs, rem, paused, key]);
+  }, [secs, rem, paused, key, st.step, sid]);
   const R = 82;
   const C = 2 * Math.PI * R;
   const color = frac > 0.5 ? '#34d399' : frac > 0.25 ? '#fbbf24' : '#f43f5e';
@@ -105,14 +106,16 @@ function TimerRing({ st, paused }: { st: QuestionStage; paused: boolean }) {
           strokeDasharray={C} strokeDashoffset={C * (1 - frac)} style={{ transition: 'stroke-dashoffset .1s linear, stroke .3s', filter: `drop-shadow(0 0 10px ${color})` }} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        {rem > 0 ? (
+        {st.step === 'result' ? (
+          <div className="font-display text-[54px] font-bold text-slate-300 compact:text-[22px]">✓</div>
+        ) : rem > 0 ? (
           <motion.div key={secs <= 5 ? secs : 'n'} initial={{ scale: secs <= 5 ? 1.4 : 1 }} animate={{ scale: 1 }} className="font-mono text-[64px] font-bold leading-none tabular-nums compact:text-[30px]" style={{ color }}>
             {secs}
           </motion.div>
         ) : (
           <motion.div initial={{ scale: 2, rotate: -12 }} animate={{ scale: 1, rotate: -6 }} className="font-display text-[54px] font-bold text-rose-400 compact:text-[22px]">TIME!</motion.div>
         )}
-        <div className="font-display text-[16px] tracking-[0.3em] text-slate-400 compact:text-[8px]">{paused ? 'PAUSED' : 'SECONDS'}</div>
+        <div className="font-display text-[16px] tracking-[0.3em] text-slate-400 compact:text-[8px]">{paused ? 'PAUSED' : st.step === 'result' ? 'DONE' : 'SECONDS'}</div>
       </div>
     </div>
   );
@@ -121,28 +124,57 @@ function TimerRing({ st, paused }: { st: QuestionStage; paused: boolean }) {
 /* ───────────── question overlay ───────────── */
 export function QuestionOverlay({ s }: { s: GameState }) {
   const guard = useGuard();
-  if (s.stage.kind !== 'question') return null;
-  const st = s.stage;
+  const [picker, setPicker] = useState<number | null>(null);
+  const st = s.stage.kind === 'question' ? s.stage : null;
+  const stKey = st ? `${st.questionId}-${s.stageId}` : '';
+  useEffect(() => { setPicker(null); }, [stKey]);
+  if (!st) return null;
   const q = getQuestion(st.questionId);
   const team = s.teams[st.team];
   const c = TEAM_COLORS[st.team];
   const diff = DIFFICULTY_INFO[st.difficulty];
   const sid = s.stageId;
-  const group = st.mode === 'showdown' || st.mode === 'final' || st.mode === 'tiebreak';
-  const contenders = st.mode === 'tiebreak' ? st.contenders ?? [] : [0, 1, 2, 3];
-  const G = <A extends unknown[]>(fn: (...a: A) => void) => guard(fn, 600);
+  const single = st.order.length === 1;
+  const answering = st.step === 'answering';
+  const result = st.step === 'result';
+  const answeredTeams = new Set(st.answers.map((a) => a.team));
+  const activeTeam = single ? st.order[0] : picker != null && !answeredTeams.has(picker) ? picker : null;
+  const outcome = result && q ? autoOutcome(st, q.answer) : null;
+  const G = <A extends unknown[]>(fn: (...a: A) => void) => guard(fn, 500);
 
   let header: React.ReactNode;
   if (st.mode === 'claim') header = <><span style={{ color: c.light }}>{team.name}</span> · Claim {WORLD.territories[st.target!].name}</>;
   else if (st.mode === 'challenge') header = (
     <><span style={{ color: c.light }}>{team.name}</span> <span className="text-slate-400">⚔</span> <span style={{ color: TEAM_COLORS[st.defender!].light }}>{s.teams[st.defender!].name}</span> · {WORLD.territories[st.target!].name}</>
   );
-  else if (st.mode === 'tiebreak') header = <span className="text-amber-300">TIE-BREAKER · {contenders.map((i) => s.teams[i].name).join(' vs ')}</span>;
+  else if (st.mode === 'tiebreak') header = <span className="text-amber-300">TIE-BREAKER · {st.order.map((i) => s.teams[i].name).join(' vs ')}</span>;
   else header = <span className="text-fuchsia-300">{st.mode === 'final' ? 'FINAL PHYSICS SHOWDOWN' : 'PHYSICS SHOWDOWN'} · ALL TEAMS</span>;
 
-  const accent = group ? '#d946ef' : c.main;
-  const options = q?.options;
+  const accent = st.mode === 'claim' || st.mode === 'challenge' ? c.main : '#d946ef';
   const longText = (q?.text.length ?? 0) > 170;
+  const myChoice = single ? st.answers[0]?.choice ?? null : null;
+  const pick = (o: string) => {
+    if (activeTeam == null) return;
+    dispatch({ type: 'ANSWER', team: activeTeam, choice: o, sid });
+    setPicker(null);
+  };
+
+  // Outcome headline once everyone has answered (or time ran out)
+  let headline = '';
+  let headTone: 'good' | 'bad' | 'neutral' = 'neutral';
+  if (outcome && q) {
+    const w = outcome.winner;
+    if (st.mode === 'claim') {
+      headline = outcome.correct.length ? `Correct! ${team.name} captures ${WORLD.territories[st.target!].name}` : myChoice == null ? `Time's up — ${WORLD.territories[st.target!].name} stays neutral` : `Wrong answer — ${WORLD.territories[st.target!].name} stays neutral`;
+      headTone = outcome.correct.length ? 'good' : 'bad';
+    } else if (st.mode === 'challenge') {
+      headline = w == null ? 'Nobody got it right — ownership unchanged' : w === st.team ? `${team.name} conquers ${WORLD.territories[st.target!].name}!` : `${s.teams[w].name} defends ${WORLD.territories[st.target!].name}!`;
+      headTone = w == null ? 'neutral' : 'good';
+    } else {
+      headline = w == null ? 'No team answered correctly' : `${s.teams[w].name} wins${outcome.correct.length > 1 ? ' — fastest correct answer' : ''}!`;
+      headTone = w == null ? 'neutral' : 'good';
+    }
+  }
 
   return (
     <motion.div className={backdrop} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -167,100 +199,118 @@ export function QuestionOverlay({ s }: { s: GameState }) {
               {st.secondChanceUsed && <span className="rounded-lg bg-sky-500/20 px-3 py-1 font-display text-[22px] font-semibold text-sky-200 compact:px-2 compact:py-0.5 compact:text-[12px]">↻ SECOND CHANCE</span>}
             </div>
           </div>
-          <TimerRing st={st} paused={s.paused} />
+          <TimerRing st={st} paused={s.paused} sid={sid} />
         </div>
 
-        {/* Question body */}
-        <div className="flex min-h-0 flex-1 gap-10 px-14 pt-2 compact:flex-col compact:gap-4 compact:px-4 compact:pb-4">
+        {/* Body */}
+        <div className="scroll-thin flex min-h-0 flex-1 gap-10 overflow-y-auto px-14 pb-4 pt-2 compact:flex-col compact:gap-4 compact:overflow-visible compact:px-4">
           <div className="flex min-w-0 flex-1 flex-col">
-            <div className={`${longText ? 'text-[44px]' : 'text-[54px]'} compact:text-[20px] font-medium leading-[1.25] text-white`}>
-              {q ? <RichText text={q.text} /> : 'Question not found — press "New question".'}
+            <div className={`${longText ? 'text-[40px]' : 'text-[50px]'} font-medium leading-[1.25] text-white compact:text-[20px]`}>
+              {q ? <RichText text={q.text} /> : 'Question not found — the teacher can replace it.'}
             </div>
-            {options && (
-              <div className={`mt-10 grid gap-5 grid-cols-2 compact:mt-4 compact:gap-2 ${options.length === 2 ? '' : 'compact:grid-cols-1'}`}>
-                {options.map((o, i) => {
-                  const correct = st.revealed && o === q!.answer;
+
+            {/* Team picker for multi-team questions */}
+            {!single && answering && (
+              <div className="mt-7 flex flex-wrap items-center gap-3 compact:mt-4 compact:gap-2">
+                <span className="font-display text-[22px] font-semibold tracking-wider text-slate-400 compact:w-full compact:text-[12px]">
+                  {activeTeam == null ? 'TAP YOUR TEAM, THEN YOUR ANSWER:' : 'NOW TAP YOUR ANSWER:'}
+                </span>
+                {st.order.map((t) => {
+                  const done = answeredTeams.has(t);
+                  const on = activeTeam === t;
                   return (
-                    <motion.div
-                      key={i}
-                      animate={{ scale: correct ? 1.03 : 1, opacity: st.revealed && !correct ? 0.45 : 1 }}
-                      className="flex items-center gap-5 rounded-2xl border-2 px-6 py-5 compact:gap-3 compact:rounded-xl compact:px-3 compact:py-2"
-                      style={{ borderColor: correct ? '#34d399' : 'rgba(255,255,255,0.14)', background: correct ? 'rgba(52,211,153,0.16)' : 'rgba(255,255,255,0.04)' }}
-                    >
-                      <span className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-xl font-display text-[34px] font-bold compact:h-9 compact:w-9 compact:rounded-lg compact:text-[18px]" style={{ background: correct ? '#34d399' : accent + '33', color: correct ? '#022c22' : '#fff' }}>
-                        {String.fromCharCode(65 + i)}
-                      </span>
-                      <span className="text-[38px] leading-tight text-white compact:text-[17px]"><RichText text={o} /></span>
-                    </motion.div>
+                    <button key={t} disabled={done} onClick={() => setPicker(on ? null : t)}
+                      className="btn h-[64px] rounded-xl border-2 px-6 font-display text-[26px] font-bold text-white compact:h-11 compact:flex-1 compact:px-3 compact:text-[15px]"
+                      style={{ borderColor: TEAM_COLORS[t].main, background: on ? TEAM_COLORS[t].main : done ? TEAM_COLORS[t].main + '30' : 'transparent', boxShadow: on ? `0 0 30px ${TEAM_COLORS[t].glow}` : undefined }}>
+                      {done ? '✓ ' : ''}{s.teams[t].name}{done ? ' locked' : ''}
+                    </button>
                   );
                 })}
               </div>
             )}
-            {q && !options && !st.revealed && (
-              <div className="mt-10 flex items-center gap-4 self-start rounded-2xl border border-dashed border-white/20 px-6 py-4 text-[28px] text-slate-300 compact:mt-4 compact:gap-2 compact:px-3 compact:py-2 compact:text-[14px]">
-                <span className="text-[34px] compact:text-[18px]">✎</span>
-                {q.type === 'calc' ? 'Calculation: write your working and final answer with units.' : 'Short answer: write or say your answer clearly.'}
-              </div>
-            )}
+
+            {/* Options */}
+            <div className={`mt-7 grid gap-5 ${st.options.length <= 2 ? 'grid-cols-2' : 'grid-cols-2 compact:grid-cols-1'} compact:mt-4 compact:gap-2`}>
+              {st.options.map((o, i) => {
+                const isRight = result && q && o === q.answer;
+                const isMineWrong = result && single && myChoice === o && !isRight;
+                const pickers = result && !single ? st.answers.filter((a) => a.choice === o).map((a) => a.team) : [];
+                const enabled = answering && activeTeam != null && !s.paused;
+                return (
+                  <motion.button
+                    key={o}
+                    disabled={!enabled}
+                    onClick={G(() => pick(o))}
+                    whileTap={enabled ? { scale: 0.97 } : undefined}
+                    animate={{ scale: isRight ? 1.02 : 1, opacity: result && !isRight && !isMineWrong && !pickers.length ? 0.45 : 1 }}
+                    className="flex items-center gap-5 rounded-2xl border-2 px-6 py-4 text-left disabled:cursor-default compact:gap-3 compact:rounded-xl compact:px-3 compact:py-2.5"
+                    style={{
+                      borderColor: isRight ? '#34d399' : isMineWrong ? '#f43f5e' : enabled ? accent + 'aa' : 'rgba(255,255,255,0.14)',
+                      background: isRight ? 'rgba(52,211,153,0.16)' : isMineWrong ? 'rgba(244,63,94,0.16)' : 'rgba(255,255,255,0.04)',
+                    }}
+                  >
+                    <span className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-xl font-display text-[34px] font-bold compact:h-9 compact:w-9 compact:rounded-lg compact:text-[18px]"
+                      style={{ background: isRight ? '#34d399' : isMineWrong ? '#f43f5e' : accent + '33', color: isRight ? '#022c22' : '#fff' }}>
+                      {isRight ? '✓' : isMineWrong ? '✗' : String.fromCharCode(65 + i)}
+                    </span>
+                    <span className="min-w-0 flex-1 text-[34px] leading-tight text-white compact:text-[17px]"><RichText text={o} /></span>
+                    {pickers.length > 0 && (
+                      <span className="flex shrink-0 gap-1.5">
+                        {pickers.map((t) => <span key={t} className="h-6 w-6 rounded-full border-2 border-white/70 compact:h-4 compact:w-4" style={{ background: TEAM_COLORS[t].main }} title={s.teams[t].name} />)}
+                      </span>
+                    )}
+                  </motion.button>
+                );
+              })}
+            </div>
+
+            {/* Result */}
             <AnimatePresence>
-              {st.revealed && q && (
-                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-8 rounded-2xl border-2 border-emerald-400/60 bg-emerald-500/10 px-8 py-5 compact:mt-4 compact:px-4 compact:py-3">
-                  <div className="font-display text-[22px] font-bold tracking-[0.25em] text-emerald-300 compact:text-[12px]">CORRECT ANSWER</div>
-                  <div className="mt-1 text-[42px] font-semibold text-white compact:text-[20px]"><RichText text={q.answer} /></div>
-                  {q.explanation && <div className="mt-2 text-[28px] text-emerald-50/85 compact:text-[14px]"><RichText text={q.explanation} /></div>}
+              {result && q && (
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mt-6 rounded-2xl border-2 px-7 py-4 compact:mt-4 compact:px-4 compact:py-3"
+                  style={{ borderColor: headTone === 'good' ? '#34d399aa' : headTone === 'bad' ? '#f43f5eaa' : 'rgba(255,255,255,0.25)', background: headTone === 'good' ? 'rgba(16,185,129,0.12)' : headTone === 'bad' ? 'rgba(244,63,94,0.12)' : 'rgba(255,255,255,0.05)' }}>
+                  <div className="font-display text-[38px] font-bold leading-tight text-white compact:text-[20px]">{headline}</div>
+                  {!single && (
+                    <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 font-display text-[22px] font-semibold compact:text-[14px]">
+                      {st.answers.map((a) => {
+                        const ok = a.choice === q.answer;
+                        return (
+                          <span key={a.team} style={{ color: TEAM_COLORS[a.team].light }}>
+                            {s.teams[a.team].name}: {a.choice == null ? 'no answer' : ok ? `✓ ${(a.ms / 1000).toFixed(1)} s` : '✗ wrong'}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {q.explanation && <div className="mt-2 text-[24px] text-slate-200 compact:text-[14px]"><RichText text={q.explanation} /></div>}
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
           {q?.image && (
-            <div className="flex w-[520px] shrink-0 items-start justify-center compact:w-full">
-              <img src={q.image} alt="Question diagram" className="max-h-[520px] max-w-full rounded-2xl border border-white/15 bg-white object-contain p-2 compact:max-h-[240px]" />
+            <div className="flex w-[480px] shrink-0 items-start justify-center compact:w-full">
+              <img src={q.image} alt="Question diagram" className="max-h-[480px] max-w-full rounded-2xl border border-white/15 bg-white object-contain p-2 compact:max-h-[240px]" />
             </div>
           )}
         </div>
 
-        {/* Controls */}
-        <div className="flex items-center justify-between gap-6 border-t border-white/10 bg-black/20 px-14 py-6 compact:flex-col-reverse compact:items-stretch compact:gap-3 compact:px-4 compact:py-4">
+        {/* Footer */}
+        <div className="flex min-h-[100px] items-center justify-between gap-6 border-t border-white/10 bg-black/20 px-14 py-5 compact:min-h-0 compact:flex-wrap compact:gap-2 compact:px-4 compact:py-3">
           <div className="flex items-center gap-3 compact:flex-wrap compact:gap-2">
-            {(st.mode === 'claim' || st.mode === 'challenge') && (
+            {answering && (st.mode === 'claim' || st.mode === 'challenge') && (
               <>
                 <span className="whitespace-nowrap font-display text-[24px] font-bold text-amber-200 compact:text-[17px]" title={`${team.name} energy`}>⚡{team.energy}</span>
                 <QBtn disabled={team.energy < ENERGY_COST.time} onClick={G(() => dispatch({ type: 'ADD_TIME', paid: true, sid }))}>+15 s <Cost n={ENERGY_COST.time} /></QBtn>
-                <QBtn disabled={team.energy < ENERGY_COST.replace} onClick={G(() => dispatch({ type: 'REPLACE_QUESTION', paid: true, sid }))}>New question <Cost n={ENERGY_COST.replace} /></QBtn>
+                <QBtn disabled={team.energy < ENERGY_COST.replace || st.answers.length > 0} onClick={G(() => dispatch({ type: 'REPLACE_QUESTION', paid: true, sid }))}>New question <Cost n={ENERGY_COST.replace} /></QBtn>
               </>
             )}
-            <QBtn onClick={() => dispatch({ type: 'REVEAL', show: !st.revealed })}>{st.revealed ? 'Hide answer' : 'Reveal answer'} <span className="kbd">R</span></QBtn>
-          </div>
-          <div className="flex items-center gap-3 compact:flex-wrap compact:gap-2">
-            {st.mode === 'claim' && (
-              <>
-                <BigBtn color="#ef4444" onClick={G(() => dispatch({ type: 'MARK', correct: false, sid }))}>✗ Incorrect <span className="kbd">X</span></BigBtn>
-                <BigBtn color="#10b981" onClick={G(() => dispatch({ type: 'MARK', correct: true, sid }))}>✓ Correct <span className="kbd">C</span></BigBtn>
-              </>
-            )}
-            {st.mode === 'challenge' && (
-              <>
-                <BigBtn color="#475569" onClick={G(() => dispatch({ type: 'CHALLENGE_RESULT', winner: 'none', sid }))}>Neither <span className="kbd">0</span></BigBtn>
-                <BigBtn color={TEAM_COLORS[st.defender!].main} onClick={G(() => dispatch({ type: 'CHALLENGE_RESULT', winner: 'defender', sid }))}>
-                  🛡 {s.teams[st.defender!].name} defends <span className="kbd">2</span>
-                </BigBtn>
-                <BigBtn color={c.main} onClick={G(() => dispatch({ type: 'CHALLENGE_RESULT', winner: 'challenger', sid }))}>
-                  ⚔ {team.name} wins <span className="kbd">1</span>
-                </BigBtn>
-              </>
-            )}
-            {group && (
-              <>
-                <span className="mr-2 font-display text-[22px] font-semibold tracking-wider text-slate-400 compact:mr-0 compact:w-full compact:text-[12px]">WINNER:</span>
-                {contenders.map((i) => (
-                  <BigBtn key={i} color={TEAM_COLORS[i].main} onClick={G(() => dispatch({ type: 'GROUP_RESULT', team: i, sid }))}>
-                    {s.teams[i].name} <span className="kbd">{i + 1}</span>
-                  </BigBtn>
-                ))}
-                <BigBtn color="#475569" onClick={G(() => dispatch({ type: 'GROUP_RESULT', team: null, sid }))}>None <span className="kbd">0</span></BigBtn>
-              </>
+            {answering && !single && (
+              <span className="font-display text-[22px] text-slate-400 compact:text-[13px]">{st.answers.length}/{st.order.length} answers locked · fastest correct wins</span>
             )}
           </div>
+          {result && (
+            <BigBtn color={headTone === 'bad' ? '#475569' : accent} onClick={G(() => dispatch({ type: 'CONTINUE', sid }))}>Continue ▶ <span className="kbd">Enter</span></BigBtn>
+          )}
         </div>
       </motion.div>
     </motion.div>

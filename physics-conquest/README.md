@@ -40,10 +40,14 @@ All durations can be changed on the setup screen.
 
 * Each team starts with **two adjacent territories in its own corner**. One of them is a **capital (♛)**, which can never be
   captured, so no team can be eliminated.
+* Every question is multiple choice. Teams **tap their answer** and the game marks it automatically: there is no
+  "correct / incorrect" button. The result, the right answer and the explanation are shown; press **Continue**.
+  Running out of time counts as a wrong answer.
 * On its turn a team picks a territory that **borders its own land**:
   * **Neutral**: answer correctly to claim it. A wrong answer leaves it neutral and the turn passes.
-  * **Enemy (⚔)**: a *challenge*. Both teams answer the same question at once and the teacher picks the winner
-    (challenger, defender or neither).
+  * **Enemy (⚔)**: a *challenge*. Both teams answer the same question: each team taps its name, then its
+    answer (answers stay hidden until everyone has answered). The **fastest correct** team wins; if neither is
+    right, nothing changes. An exact tie in time goes to the defender.
 * **Difficulty** (the team chooses):
 
   | Level | Timer | Reward |
@@ -57,8 +61,9 @@ All durations can be changed on the setup screen.
 * **Special territories (◇)** hide a reward until they are captured: Double Capture, Force Field, Time Bonus (+15 s),
   Energy Boost (+3⚡), Second Chance, Extra Turn, or Mystery (a random power-up). They are never placed next to
   starting territories, and there are only 8 by default, so knowledge matters more than luck.
-* **Physics Showdown** (every 8 completed turns): all four teams answer the same hard question. The winner claims **any** neutral
-  territory on the map.
+* **Physics Showdown** (every 8 completed turns): all four teams answer the same hard question the same way
+  (tap your team, then your answer). The fastest correct team claims **any** neutral territory on the map; every team
+  that answered correctly still gets credit in its statistics.
 * **Winning**: the most territories wins. Ties are broken by ① the most correct answers, then ② the most hard answers, then
   ③ a tie-breaker question.
 
@@ -67,27 +72,24 @@ All durations can be changed on the setup screen.
 Open the panel with **☰** (top right) or press **T**. For a separate screen, click **"Open teacher console window"**.
 That opens a second window kept in sync with the smartboard. Put it on your laptop screen: it always shows the correct answer.
 
-The panel lets you start, pause and resume the game; mark answers; pick challenge and showdown winners; reveal or hide the answer
-on the board; replace questions or change their difficulty; add time; skip a turn; trigger a showdown; start the final;
+The panel lets you start, pause and resume the game; override the automatic marking if something goes wrong
+(mark correct or incorrect, pick a winner); replace questions or change their difficulty; add time; skip a turn; trigger a showdown; start the final;
 end the competition; reset the game; **undo** the last action; rename teams; adjust energy and power-ups; **set territory
 ownership** (click the map in edit mode, or use the drop-down); open the **question editor**; and export results as CSV or JSON.
 
-The correct answer is **never shown on the student screen** unless you press *Reveal*. On the smartboard panel you
-can *hold* the peek button to see it privately.
+The correct answer is **never shown on the student screen** until the teams have answered. On the smartboard panel
+you can *hold* the peek button to see it privately.
 
 ### Keyboard shortcuts
 
 | Key | Action |
 |---|---|
 | Space | Pause / resume |
-| C / X | Correct / incorrect |
-| 1 – 4 | Winner (showdown: team number; challenge: 1 = challenger, 2 = defender) |
-| 0 | No winner |
+| A – D or 1 – 4 | Answer a single-team question |
 | 1 / 2 / 3 | Easy / moderate / hard (on the difficulty screen) |
-| R | Reveal / hide answer |
 | N | Replace question (free) |
 | + | Add 15 seconds (free) |
-| Enter | Continue / reveal showdown question |
+| Enter | Continue after the result / reveal showdown question |
 | Esc | Cancel / close |
 | Ctrl+Z or U | Undo |
 | M | Mute |
@@ -100,13 +102,14 @@ so a second click can never score twice.
 
 ## Questions
 
-There are 122 built-in questions across 10 categories (physical quantities & units, scalars & vectors, motion & kinematics,
+There are 122 built-in multiple-choice questions across 10 categories (physical quantities & units, scalars & vectors, motion & kinematics,
 Newton's laws, forces & friction, work & energy, power, momentum, pressure, density), each with easy, moderate and hard
-questions, answers and worked explanations. They use $g = 10\ \text{m/s}^2$. No question repeats within a competition.
+questions. Each has four options (wrong options are based on common mistakes), the correct answer and a worked explanation. They use $g = 10\ \text{m/s}^2$. No question repeats within a competition.
 
 The **question editor** (from the setup screen, the teacher panel, or press **E**) lets you create, edit, duplicate and delete
 questions. Each question can have text with KaTeX maths (`$F = ma$`, `$\frac{1}{2}mv^2$`), a category, a difficulty, a type
-(multiple choice, true/false, short answer, calculation), options, the correct answer, an explanation, an image or diagram
+(multiple choice, true/false, definition, calculation), 2–6 answer options with the correct one marked (required, so
+answers can be marked automatically), an explanation, an image or diagram
 (URL or upload) and a custom time limit.
 
 ### Importing
@@ -123,7 +126,8 @@ text,category,difficulty,type,options,answer,explanation,image,timeLimit
 * `difficulty`: `easy` / `moderate` / `hard`
 * `type`: `mc`, `tf`, `short`, `calc`
 * `options`: separated by `|`
-* `answer`: the option text or its letter (A–D)
+* `answer`: the option text or its letter (A–D). Every question needs options, except true/false; rows without
+  them are skipped with a message, because answers are marked automatically.
 
 JSON is an array of objects with the same fields (`options` may be an array).
 

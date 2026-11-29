@@ -5,7 +5,7 @@ import type {
 import { WORLD } from './mapgen';
 import { CATEGORIES, DIFFICULTY_INFO } from '../data/categories';
 import { shuffle } from './rng';
-import { idleTimer, newTimer, pauseTimer, remaining, resumeTimer } from './timer';
+import { elapsed, idleTimer, newTimer, pauseTimer, remaining, resumeTimer } from './timer';
 
 export const DEFAULT_SETTINGS: Settings = {
   teamNames: ['Red Team', 'Blue Team', 'Green Team', 'Yellow Team'],
@@ -50,6 +50,9 @@ export type Action =
   | { type: 'MARK'; correct: boolean; sid: number }
   | { type: 'CHALLENGE_RESULT'; winner: 'challenger' | 'defender' | 'none'; sid: number }
   | { type: 'GROUP_RESULT'; team: number | null; sid: number }
+  | { type: 'ANSWER'; team: number; choice: string; sid: number }
+  | { type: 'TIME_UP'; sid: number }
+  | { type: 'CONTINUE'; sid: number }
   | { type: 'REVEAL'; show: boolean }
   | { type: 'REPLACE_QUESTION'; paid: boolean; sid: number }
   | { type: 'CHANGE_DIFFICULTY'; difficulty: Difficulty; sid: number }
@@ -217,7 +220,7 @@ export function drawQuestion(s: GameState, ctx: Ctx, difficulty: Difficulty, exc
   const rand = ctx.rand ?? Math.random;
   const enabled = new Set(s.settings.enabledCategories);
   const used = new Set([...s.usedQuestions, ...exclude]);
-  const inCats = ctx.questions.filter((q) => enabled.has(q.category));
+  const inCats = ctx.questions.filter((q) => enabled.has(q.category) && isAutoMarkable(q));
   const pools = [
     inCats.filter((q) => q.difficulty === difficulty && !used.has(q.id)),
     inCats.filter((q) => !used.has(q.id) && q.difficulty === (difficulty === 'easy' ? 'moderate' : difficulty === 'hard' ? 'moderate' : 'easy')),
@@ -239,6 +242,43 @@ export function drawQuestion(s: GameState, ctx: Ctx, difficulty: Difficulty, exc
   const inCat = pool.filter((q) => q.category === cat);
   const q = inCat[Math.floor(rand() * inCat.length)];
   return { q, s: { ...next, usedQuestions: [...next.usedQuestions, q.id] } };
+}
+
+/** A question can be marked automatically when the correct answer is one of at least two options. */
+export const isAutoMarkable = (q: Question) => (q.options?.length ?? 0) >= 2 && q.options!.includes(q.answer);
+
+function answerOrder(mode: QuestionMode, team: number, defender: number | null, contenders?: number[]): number[] {
+  if (mode === 'claim') return [team];
+  if (mode === 'challenge') return defender != null ? [team, defender] : [team];
+  if (mode === 'tiebreak') return contenders ?? [];
+  return [0, 1, 2, 3];
+}
+
+function displayOptions(q: Question, ctx: Ctx): string[] {
+  const opts = q.options ?? [];
+  if (q.type === 'tf') return opts;
+  return shuffle(opts, ctx.rand ?? Math.random);
+}
+
+/** Who won, computed from the teams' tapped answers. Fastest correct answer wins multi-team questions. */
+export function autoOutcome(st: QuestionStage, answer: string): { correct: number[]; winner: number | null } {
+  const right = st.answers.filter((a) => a.choice === answer).sort((a, b) => a.ms - b.ms);
+  const correct = right.map((a) => a.team);
+  if (st.mode === 'challenge') {
+    // tie on time goes to the defender
+    if (!right.length) return { correct, winner: null };
+    if (right.length > 1 && right[0].ms === right[1].ms) return { correct, winner: st.defender };
+    return { correct, winner: right[0].team };
+  }
+  return { correct, winner: right.length ? right[0].team : null };
+}
+
+function finishAnswering(s: GameState, st: QuestionStage, now: number, answers = st.answers, ctx?: Ctx): GameState {
+  const all = st.order.map((t) => answers.find((a) => a.team === t) ?? { team: t, choice: null, ms: elapsed(st.timer, now) });
+  const next: QuestionStage = { ...st, answers: all, step: 'result', revealed: true, timer: pauseTimer(st.timer, now) };
+  const q = ctx?.questions.find((x) => x.id === st.questionId);
+  const anyRight = q ? all.some((a) => a.choice === q.answer) : false;
+  return sound(setStage(s, next), st.mode === 'claim' ? (anyRight ? 'correct' : 'wrong') : 'reveal');
 }
 
 function questionSeconds(s: GameState, q: Question, mode: QuestionMode): number {
@@ -274,6 +314,10 @@ function startQuestion(
     revealed: false,
     secondChanceUsed: opts.secondChanceUsed ?? false,
     contenders: opts.contenders,
+    options: displayOptions(drawn.q, ctx),
+    order: answerOrder(mode, opts.team, opts.defender ?? null, opts.contenders),
+    answers: [],
+    step: 'answering',
   };
   return sound(setStage(n, stage), mode === 'claim' ? 'question' : 'challenge');
 }
@@ -582,6 +626,34 @@ function reduceInner(s: GameState, a: Action, ctx: Ctx): GameState {
       return sound(advance(n, ctx), 'correct');
     }
 
+    case 'ANSWER': {
+      if (st.kind !== 'question' || st.step !== 'answering' || s.paused) return s;
+      if (!st.order.includes(a.team) || st.answers.some((x) => x.team === a.team) || !st.options.includes(a.choice)) return s;
+      if (remaining(st.timer, now) <= 0) return s;
+      const answers = [...st.answers, { team: a.team, choice: a.choice, ms: elapsed(st.timer, now) }];
+      if (answers.length >= st.order.length) return finishAnswering(s, st, now, answers, ctx);
+      return sound(setStage(s, { ...st, answers }), 'click');
+    }
+    case 'TIME_UP': {
+      if (st.kind !== 'question' || st.step !== 'answering' || remaining(st.timer, now) > 0) return s;
+      return finishAnswering(s, st, now, st.answers, ctx);
+    }
+    case 'CONTINUE': {
+      if (st.kind !== 'question' || st.step !== 'result') return s;
+      const q = ctx.questions.find((x) => x.id === st.questionId);
+      const { correct, winner } = autoOutcome(st, q?.answer ?? '\u0000');
+      let n: GameState;
+      if (st.mode === 'claim') n = reduceInner(s, { type: 'MARK', correct: correct.length > 0, sid: s.stageId }, ctx);
+      else if (st.mode === 'challenge')
+        n = reduceInner(s, { type: 'CHALLENGE_RESULT', winner: winner == null ? 'none' : winner === st.team ? 'challenger' : 'defender', sid: s.stageId }, ctx);
+      else n = reduceInner(s, { type: 'GROUP_RESULT', team: winner, sid: s.stageId }, ctx);
+      // Every other team that answered correctly still gets credit in the statistics.
+      for (const t of correct) {
+        if (t === winner || st.mode === 'claim') continue;
+        n = updTeam(n, t, (x) => ({ correct: x.correct + 1, hardCorrect: x.hardCorrect + (st.difficulty === 'hard' ? 1 : 0) }));
+      }
+      return n;
+    }
     case 'REVEAL':
       if (st.kind !== 'question') return s;
       return sound(setStage(s, { ...st, revealed: a.show }), a.show ? 'reveal' : 'click');
@@ -717,6 +789,7 @@ function redraw(s: GameState, st: QuestionStage, ctx: Ctx, difficulty: Difficult
   const secs = questionSeconds(drawn.s, drawn.q, st.mode);
   const n = setStage(drawn.s, {
     ...st, questionId: drawn.q.id, difficulty: drawn.q.difficulty, revealed: false, timer: newTimer(secs, ctx.now, !s.paused),
+    options: displayOptions(drawn.q, ctx), answers: [], step: 'answering',
   });
   return sound(toast(n, 'New question!', 'info', st.team), 'question');
 }

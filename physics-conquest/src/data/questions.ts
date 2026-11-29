@@ -1,4 +1,5 @@
 import type { CategoryId, Difficulty, Question, QuestionType } from '../types';
+import { DISTRACTORS } from './distractors';
 
 type Row = [QuestionType, string, string, string[]?, string?];
 
@@ -211,15 +212,19 @@ const BANK: Record<CategoryId, Record<Difficulty, Row[]>> = {
 
 export const BUILT_IN_QUESTIONS: Question[] = Object.entries(BANK).flatMap(([cat, byDiff]) =>
   (Object.entries(byDiff) as [Difficulty, Row[]][]).flatMap(([difficulty, rows]) =>
-    rows.map(([type, text, answer, options, explanation], i) => ({
-      id: `${cat}-${difficulty[0]}${i + 1}`,
-      category: cat as CategoryId,
-      difficulty,
-      type,
-      text,
-      answer,
-      options,
-      explanation,
-    })),
+    rows.map(([type, text, answer, options, explanation], i) => {
+      const id = `${cat}-${difficulty[0]}${i + 1}`;
+      return {
+        id,
+        category: cat as CategoryId,
+        difficulty,
+        type,
+        text,
+        answer,
+        // every question is multiple choice so answers can be marked automatically
+        options: options ?? [answer, ...(DISTRACTORS[id] ?? [])],
+        explanation,
+      };
+    }),
   ),
 );

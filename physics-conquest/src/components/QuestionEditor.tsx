@@ -10,8 +10,8 @@ import { askConfirm } from './ConfirmHost';
 const TYPES: { id: QuestionType; label: string }[] = [
   { id: 'mc', label: 'Multiple choice' },
   { id: 'tf', label: 'True / False' },
-  { id: 'short', label: 'Short answer / definition' },
-  { id: 'calc', label: 'Calculation / equation' },
+  { id: 'short', label: 'Definition / concept (multiple choice)' },
+  { id: 'calc', label: 'Calculation (multiple choice)' },
 ];
 
 const blank = (): Question => ({ id: newId(), text: '', category: 'units', difficulty: 'easy', type: 'mc', options: ['', '', '', ''], answer: '', custom: true });
@@ -37,10 +37,11 @@ export function QuestionEditor({ onClose }: { onClose: () => void }) {
   const validate = (q: Question): string | null => {
     if (!q.text.trim()) return 'Question text is required.';
     if (!q.answer.trim()) return 'Correct answer is required.';
-    if (q.type === 'mc') {
+    if (q.type !== 'tf') {
       const opts = (q.options ?? []).filter((o) => o.trim());
-      if (opts.length < 2) return 'Multiple choice needs at least 2 options.';
-      if (!opts.includes(q.answer)) return 'Select which option is correct.';
+      if (opts.length < 2) return 'Add at least 2 answer options, so teams can tap an answer and it can be marked automatically.';
+      if (new Set(opts).size !== opts.length) return 'Two options are identical — make each option different.';
+      if (!opts.includes(q.answer)) return 'Click the letter next to the correct option.';
     }
     return null;
   };
@@ -49,7 +50,7 @@ export function QuestionEditor({ onClose }: { onClose: () => void }) {
     if (!draft) return;
     const q: Question = {
       ...draft,
-      options: draft.type === 'mc' ? (draft.options ?? []).filter((o) => o.trim()) : draft.type === 'tf' ? ['True', 'False'] : undefined,
+      options: draft.type === 'tf' ? ['True', 'False'] : (draft.options ?? []).filter((o) => o.trim()),
       explanation: draft.explanation?.trim() || undefined,
       image: draft.image?.trim() || undefined,
       timeLimit: draft.timeLimit && draft.timeLimit > 0 ? draft.timeLimit : undefined,
@@ -114,6 +115,7 @@ export function QuestionEditor({ onClose }: { onClose: () => void }) {
                 <button key={q.id} onClick={() => { setDraft({ ...q, options: q.options ? [...q.options] : q.type === 'mc' ? ['', '', '', ''] : undefined }); setMsg(null); }}
                   className={`mb-1.5 block w-full rounded-lg border px-3 py-2 text-left text-[13px] transition ${draft?.id === q.id ? 'border-sky-400 bg-sky-400/10' : 'border-white/8 bg-white/[0.02] hover:bg-white/5'}`}>
                   <div className="mb-0.5 flex items-center gap-2 text-[11px]">
+                    {(q.options?.length ?? 0) < 2 && q.type !== 'tf' && <span className="rounded bg-rose-500/30 px-1 text-rose-200">needs options</span>}
                     <span style={{ color: DIFFICULTY_INFO[q.difficulty].color }}>{DIFFICULTY_INFO[q.difficulty].label}</span>
                     <span className="text-slate-400">{CATEGORY_NAME[q.category]}</span>
                     {q.custom && <span className="rounded bg-violet-500/30 px-1 text-violet-200">custom</span>}
@@ -154,7 +156,7 @@ export function QuestionEditor({ onClose }: { onClose: () => void }) {
                   <Field label="Question type">
                     <select value={draft.type} onChange={(e) => {
                       const type = e.target.value as QuestionType;
-                      upd({ type, options: type === 'mc' ? (draft.options?.length ? draft.options : ['', '', '', '']) : type === 'tf' ? ['True', 'False'] : undefined, answer: type === 'tf' ? 'True' : draft.answer });
+                      upd({ type, options: type === 'tf' ? ['True', 'False'] : draft.type === 'tf' || !draft.options?.length ? ['', '', '', ''] : draft.options, answer: type === 'tf' ? 'True' : draft.type === 'tf' ? '' : draft.answer });
                     }} className="w-full rounded-lg border border-white/15 bg-[#0b1330] px-2 py-2 text-[14px]">
                       {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                     </select>
@@ -163,8 +165,8 @@ export function QuestionEditor({ onClose }: { onClose: () => void }) {
                     <input type="number" min={0} value={draft.timeLimit ?? ''} onChange={(e) => upd({ timeLimit: e.target.value ? Number(e.target.value) : undefined })} className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-[14px] outline-none focus:border-sky-400" />
                   </Field>
                 </div>
-                {draft.type === 'mc' && (
-                  <Field label="Options — click the circle to mark the correct one">
+                {draft.type !== 'tf' && (
+                  <Field label="Answer options — click the letter to mark the correct one (marked automatically in the game)">
                     <div className="flex flex-col gap-2">
                       {(draft.options ?? []).map((o, i) => (
                         <div key={i} className="flex items-center gap-2">
@@ -190,12 +192,6 @@ export function QuestionEditor({ onClose }: { onClose: () => void }) {
                         <button key={v} onClick={() => upd({ answer: v })} className={`btn rounded-lg px-5 py-2 text-[14px] ${draft.answer === v ? 'bg-emerald-500 text-white' : 'bg-white/10'}`}>{v}</button>
                       ))}
                     </div>
-                  </Field>
-                )}
-                {(draft.type === 'short' || draft.type === 'calc') && (
-                  <Field label="Correct answer (shown only when revealed)">
-                    <input value={draft.answer} onChange={(e) => upd({ answer: e.target.value })} className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-[15px] outline-none focus:border-sky-400" />
-                    {draft.answer && <div className="mt-2 rounded-lg bg-white/5 p-2 text-[16px]"><RichText text={draft.answer} /></div>}
                   </Field>
                 )}
                 <Field label="Explanation (optional)">
