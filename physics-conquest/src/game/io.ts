@@ -33,12 +33,14 @@ export const toCSV = (rows: unknown[][]) => rows.map((r) => r.map(csvCell).join(
 
 function normCategory(v: string): CategoryId | null {
   const s = v.trim().toLowerCase();
-  const c = CATEGORIES.find((c) => c.id === s || c.name.toLowerCase() === s || c.name.toLowerCase().startsWith(s) || s.includes(c.id));
+  const c = CATEGORIES.find((c) => c.id === s || c.section === s || c.name.toLowerCase() === s || c.name.toLowerCase().startsWith(s));
   if (c) return c.id;
   const alias: Record<string, CategoryId> = {
-    units: 'units', quantities: 'units', scalar: 'vectors', vector: 'vectors', motion: 'kinematics', kinematic: 'kinematics',
-    newton: 'newton', force: 'forces', friction: 'forces', work: 'energy', energy: 'energy', power: 'power',
-    momentum: 'momentum', pressure: 'pressure', density: 'density',
+    displacement: 'motion', velocity: 'motion', speed: 'motion', 'one dimension': 'motion', acceleration: 'acceleration',
+    'free fall': 'freefall', freefall: 'freefall', falling: 'freefall', gravity: 'freefall', operation: 'vectorops',
+    component: 'vectorops', resultant: 'vectorops', scalar: 'vectors', vector: 'vectors', 'first law': 'firstlaw',
+    inertia: 'firstlaw', equilibrium: 'firstlaw', 'second law': 'laws', 'third law': 'laws', weight: 'everyday',
+    normal: 'everyday', friction: 'everyday', 'changes in motion': 'force', force: 'force', newton: 'laws',
   };
   for (const [k, id] of Object.entries(alias)) if (s.includes(k)) return id;
   return null;
@@ -125,8 +127,8 @@ export function importFromText(text: string, filename: string): ImportResult {
 
 export const CSV_TEMPLATE = toCSV([
   ['text', 'category', 'difficulty', 'type', 'options', 'answer', 'explanation', 'image', 'timeLimit'],
-  ['What is the SI unit of force?', 'forces', 'easy', 'mc', 'joule|newton|watt|pascal', 'B', 'Named after Isaac Newton', '', ''],
-  ['Find the pressure when $F = 50\\ \\text{N}$ acts on $2\\ \\text{m}^2$.', 'pressure', 'moderate', 'calc', '$25\\ \\text{Pa}$|$100\\ \\text{Pa}$|$52\\ \\text{Pa}$|$0.04\\ \\text{Pa}$', 'A', '$P = F/A$', '', '40'],
+  ['What is the SI unit of force?', 'force', 'easy', 'mc', 'joule|newton|watt|pascal', 'B', 'Named after Isaac Newton', '', ''],
+  ['A net force of $10\\ \\text{N}$ acts on a $5\\ \\text{kg}$ cart. What is its acceleration?', 'laws', 'moderate', 'calc', '$2\\ \\text{m/s}^2$|$50\\ \\text{m/s}^2$|$0.5\\ \\text{m/s}^2$|$15\\ \\text{m/s}^2$', 'A', '$a = F/m$', '', '40'],
 ]);
 
 export function download(filename: string, content: string, type = 'text/plain') {

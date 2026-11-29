@@ -1,17 +1,17 @@
 export type Difficulty = 'easy' | 'moderate' | 'hard';
 export type QuestionType = 'mc' | 'tf' | 'short' | 'calc';
 
+/** Sections of Grade 11 Physics (Mr. Wrya Jaleel Hatim) covered by the game. */
 export type CategoryId =
-  | 'units'
-  | 'vectors'
-  | 'kinematics'
-  | 'newton'
-  | 'forces'
-  | 'energy'
-  | 'power'
-  | 'momentum'
-  | 'pressure'
-  | 'density';
+  | 'motion' // 1-1 Displacement and Velocity
+  | 'acceleration' // 1-2 Acceleration
+  | 'freefall' // 1-3 Falling Objects
+  | 'vectors' // 2-1 Introduction to Vectors
+  | 'vectorops' // 2-2 Vector Operations
+  | 'force' // 3-1 Changes in Motion
+  | 'firstlaw' // 3-2 Newton's First Law
+  | 'laws' // 3-3 Newton's Second and Third Laws
+  | 'everyday'; // 3-4 Everyday Forces
 
 export interface Question {
   id: string;

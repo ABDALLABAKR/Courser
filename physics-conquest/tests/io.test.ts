@@ -6,22 +6,22 @@ describe('question import', () => {
     const { questions, errors } = importFromText(CSV_TEMPLATE, 'q.csv');
     expect(errors).toEqual([]);
     expect(questions).toHaveLength(2);
-    expect(questions[0]).toMatchObject({ category: 'forces', difficulty: 'easy', type: 'mc', answer: 'newton' });
-    expect(questions[1]).toMatchObject({ category: 'pressure', difficulty: 'moderate', type: 'calc', timeLimit: 40 });
+    expect(questions[0]).toMatchObject({ category: 'force', difficulty: 'easy', type: 'mc', answer: 'newton' });
+    expect(questions[1]).toMatchObject({ category: 'laws', difficulty: 'moderate', type: 'calc', timeLimit: 40 });
     expect(questions[1].options).toContain(questions[1].answer);
   });
   it('handles quotes, embedded newlines and category names', () => {
     const rows = parseCSV('a,"b, ""c""\nd",e\r\n1,2,3');
     expect(rows).toEqual([['a', 'b, "c"\nd', 'e'], ['1', '2', '3']]);
-    const { questions } = importFromText('question,category,difficulty,options,answer\n"Define density.",Density,hard,"m/V|mV|V/m",m/V', 'x.csv');
-    expect(questions[0]).toMatchObject({ category: 'density', difficulty: 'hard', type: 'mc', answer: 'm/V' });
+    const { questions } = importFromText('question,category,difficulty,options,answer\n"Define inertia.",Newton\'s First Law,hard,"resistance to change in motion|a force|speed",resistance to change in motion', 'x.csv');
+    expect(questions[0]).toMatchObject({ category: 'firstlaw', difficulty: 'hard', type: 'mc', answer: 'resistance to change in motion' });
   });
   it('imports JSON and reports bad rows', () => {
     const json = JSON.stringify([
-      { text: 'True or false: momentum is a vector.', category: 'momentum', type: 'tf', answer: 'True' },
-      { text: '', category: 'momentum', answer: 'x' },
+      { text: 'True or false: force is a vector.', category: '3-1', type: 'tf', answer: 'True' },
+      { text: '', category: 'force', answer: 'x' },
       { text: 'Q', category: 'astrology', answer: 'x' },
-      { text: 'Open question', category: 'density', answer: 'x' },
+      { text: 'Open question', category: 'everyday', answer: 'x' },
     ]);
     const { questions, errors } = importFromText(json, 'q.json');
     expect(questions).toHaveLength(1);

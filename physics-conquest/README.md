@@ -102,9 +102,21 @@ so a second click can never score twice.
 
 ## Questions
 
-There are 122 built-in multiple-choice questions across 10 categories (physical quantities & units, scalars & vectors, motion & kinematics,
-Newton's laws, forces & friction, work & energy, power, momentum, pressure, density), each with easy, moderate and hard
-questions. Each has four options (wrong options are based on common mistakes), the correct answer and a worked explanation. They use $g = 10\ \text{m/s}^2$. No question repeats within a competition.
+There are 142 built-in multiple-choice questions written from **Grade 11 Physics** (Mr. Wrya Jaleel Hatim, Zhyar High
+School), covering Chapter 1 to Chapter 3 up to page 116. Projectile Motion (2-3) and Relative Motion (2-4) are left out.
+The categories are the book's sections:
+
+| Section | Category | Section | Category |
+|---|---|---|---|
+| 1-1 | Displacement & Velocity | 3-1 | Changes in Motion |
+| 1-2 | Acceleration | 3-2 | Newton's First Law |
+| 1-3 | Falling Objects | 3-3 | Newton's Second & Third Laws |
+| 2-1 | Introduction to Vectors | 3-4 | Everyday Forces (weight, normal force, friction) |
+| 2-2 | Vector Operations | | |
+
+Questions follow the book's conventions (g = 9.81 m/s², east/north positive, km/h ÷ 3.6 = m/s). Calculations are kept to
+one or two quick steps with friendly numbers, so each one fits its timer. Every question has four options (the wrong options
+are common mistakes), the correct answer and, where useful, a worked explanation. No question repeats within a competition.
 
 The **question editor** (from the setup screen, the teacher panel, or press **E**) lets you create, edit, duplicate and delete
 questions. Each question can have text with KaTeX maths (`$F = ma$`, `$\frac{1}{2}mv^2$`), a category, a difficulty, a type
@@ -118,11 +130,11 @@ You can import **CSV** or **JSON**. Download the CSV template from the editor. C
 
 ```
 text,category,difficulty,type,options,answer,explanation,image,timeLimit
-"What is the SI unit of force?",forces,easy,mc,"joule|newton|watt|pascal",B,"Named after Isaac Newton",,
+"What is the SI unit of force?",force,easy,mc,"joule|newton|watt|pascal",B,"Named after Isaac Newton",,
 ```
 
-* `category`: an id (`units`, `vectors`, `kinematics`, `newton`, `forces`, `energy`, `power`, `momentum`, `pressure`,
-  `density`) or a category name
+* `category`: a section number (`1-1` … `3-4`), an id (`motion`, `acceleration`, `freefall`, `vectors`, `vectorops`,
+  `force`, `firstlaw`, `laws`, `everyday`) or the category name
 * `difficulty`: `easy` / `moderate` / `hard`
 * `type`: `mc`, `tf`, `short`, `calc`
 * `options`: separated by `|`

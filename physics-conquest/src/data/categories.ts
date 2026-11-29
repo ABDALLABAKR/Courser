@@ -1,17 +1,18 @@
 import type { CategoryId, Difficulty } from '../types';
 
-export const CATEGORIES: { id: CategoryId; name: string; icon: string }[] = [
-  { id: 'units', name: 'Physical Quantities & Units', icon: '⟦SI⟧' },
-  { id: 'vectors', name: 'Scalars & Vectors', icon: '→' },
-  { id: 'kinematics', name: 'Motion & Kinematics', icon: 'v' },
-  { id: 'newton', name: "Newton's Laws", icon: 'F' },
-  { id: 'forces', name: 'Forces & Friction', icon: 'μ' },
-  { id: 'energy', name: 'Work & Energy', icon: 'E' },
-  { id: 'power', name: 'Power', icon: 'P' },
-  { id: 'momentum', name: 'Momentum', icon: 'p' },
-  { id: 'pressure', name: 'Pressure', icon: 'Pa' },
-  { id: 'density', name: 'Density', icon: 'ρ' },
+export const CATEGORIES: { id: CategoryId; name: string; icon: string; section: string }[] = [
+  { id: 'motion', name: 'Displacement & Velocity', icon: 'Δx', section: '1-1' },
+  { id: 'acceleration', name: 'Acceleration', icon: 'a', section: '1-2' },
+  { id: 'freefall', name: 'Falling Objects', icon: 'g', section: '1-3' },
+  { id: 'vectors', name: 'Introduction to Vectors', icon: '→', section: '2-1' },
+  { id: 'vectorops', name: 'Vector Operations', icon: '⊕', section: '2-2' },
+  { id: 'force', name: 'Changes in Motion', icon: 'F', section: '3-1' },
+  { id: 'firstlaw', name: "Newton's First Law", icon: 'I', section: '3-2' },
+  { id: 'laws', name: "Newton's 2nd & 3rd Laws", icon: 'ma', section: '3-3' },
+  { id: 'everyday', name: 'Everyday Forces', icon: 'μ', section: '3-4' },
 ];
+
+export const CATEGORY_IDS = new Set<string>(CATEGORIES.map((c) => c.id));
 
 export const CATEGORY_NAME = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.name])) as Record<CategoryId, string>;
 

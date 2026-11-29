@@ -28,7 +28,7 @@ export function SetupScreen({ s, onEditor }: { s: GameState; onEditor: () => voi
       <div className="relative flex h-full flex-col px-16 py-10 compact:h-auto compact:px-4 compact:pb-[max(20px,env(safe-area-inset-bottom))] compact:pt-[max(16px,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between">
           <Logo size={1.25} />
-          <div className="text-right font-display text-[22px] font-semibold tracking-[0.25em] text-slate-400 compact:hidden">GRADE 10 PHYSICS · TEAM COMPETITION</div>
+          <div className="text-right font-display text-[22px] font-semibold tracking-[0.25em] text-slate-400 compact:hidden">GRADE 11 PHYSICS · CHAPTERS 1–3</div>
         </div>
 
         <div className="mt-10 grid flex-1 grid-cols-[1fr_1.25fr_1fr] gap-8 compact:mt-5 compact:grid-cols-1 compact:gap-4">
@@ -70,7 +70,7 @@ export function SetupScreen({ s, onEditor }: { s: GameState; onEditor: () => voi
                   <button key={c.id} onClick={() => toggle(c.id)} className={`btn !justify-start rounded-2xl border-2 px-4 py-3 text-left ${on ? 'border-sky-400/70 bg-sky-400/10' : 'border-white/10 bg-white/[0.02] opacity-60'}`}>
                     <span className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl font-mono text-[18px] font-bold ${on ? 'bg-sky-400 text-sky-950' : 'bg-white/10 text-slate-300'}`}>{c.icon}</span>
                     <span className="min-w-0">
-                      <span className="block truncate font-display text-[23px] font-bold text-white">{c.name}</span>
+                      <span className="block font-display text-[22px] font-bold leading-tight text-white compact:text-[17px]"><span className="mr-1.5 font-mono text-[16px] text-sky-300/80">{c.section}</span>{c.name}</span>
                       <span className="block font-mono text-[15px] text-slate-400">
                         {(['easy', 'moderate', 'hard'] as Difficulty[]).map((d) => (
                           <span key={d} style={{ color: DIFFICULTY_INFO[d].color }} className="mr-2">{d[0].toUpperCase()}{count(c.id, d)}</span>

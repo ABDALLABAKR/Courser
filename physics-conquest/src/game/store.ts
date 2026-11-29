@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { GameState } from '../types';
 import { createInitialState, reduce, DEFAULT_SETTINGS, type Action } from './reducer';
 import { getQuestions } from './library';
+import { CATEGORY_IDS } from '../data/categories';
 
 /**
  * Single game store shared by every open window (smartboard display + optional teacher console).
@@ -25,6 +26,9 @@ function load(): { state: GameState; history: GameState[] } {
       const state = JSON.parse(raw) as GameState;
       if (state.v === 1 && state.territories?.length) {
         const settings = { ...DEFAULT_SETTINGS, ...state.settings };
+        // Category list changed between versions: keep only categories that still exist.
+        const cats = (settings.enabledCategories ?? []).filter((c) => CATEGORY_IDS.has(c));
+        settings.enabledCategories = cats.length ? cats : DEFAULT_SETTINGS.enabledCategories;
         const history = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]') as GameState[];
         let restored: GameState = { ...createInitialState(settings), ...state, settings };
         // Saves from older versions had questions without answer options: return to territory selection.

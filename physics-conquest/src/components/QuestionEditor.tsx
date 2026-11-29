@@ -14,7 +14,7 @@ const TYPES: { id: QuestionType; label: string }[] = [
   { id: 'calc', label: 'Calculation (multiple choice)' },
 ];
 
-const blank = (): Question => ({ id: newId(), text: '', category: 'units', difficulty: 'easy', type: 'mc', options: ['', '', '', ''], answer: '', custom: true });
+const blank = (): Question => ({ id: newId(), text: '', category: 'motion', difficulty: 'easy', type: 'mc', options: ['', '', '', ''], answer: '', custom: true });
 
 export function QuestionEditor({ onClose }: { onClose: () => void }) {
   const questions = useQuestions();

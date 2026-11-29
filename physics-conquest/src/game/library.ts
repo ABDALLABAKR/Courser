@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Question } from '../types';
 import { BUILT_IN_QUESTIONS } from '../data/questions';
+import { CATEGORY_IDS } from '../data/categories';
 
 /** Teacher-editable question library: built-ins + custom questions + edits + deletions, kept in localStorage. */
 interface LibraryData {
@@ -26,8 +27,12 @@ const listeners = new Set<() => void>();
 
 function compute(): Question[] {
   const deleted = new Set(data.deleted);
-  const builtIns = BUILT_IN_QUESTIONS.filter((q) => !deleted.has(q.id)).map((q) => data.overrides[q.id] ?? q);
-  return [...builtIns, ...data.custom.filter((q) => !deleted.has(q.id))];
+  // Edits saved for older built-in questions (or custom questions in categories that no longer exist) are ignored.
+  const builtIns = BUILT_IN_QUESTIONS.filter((q) => !deleted.has(q.id)).map((q) => {
+    const o = data.overrides[q.id];
+    return o && CATEGORY_IDS.has(o.category) ? o : q;
+  });
+  return [...builtIns, ...data.custom.filter((q) => !deleted.has(q.id) && CATEGORY_IDS.has(q.category))];
 }
 
 function commit(next: LibraryData, broadcast = true) {

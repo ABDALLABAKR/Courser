@@ -1,230 +1,262 @@
 import type { CategoryId, Difficulty, Question, QuestionType } from '../types';
-import { DISTRACTORS } from './distractors';
 
+/**
+ * Built-in question bank, written from "Grade 11 Physics" (Mr. Wrya Jaleel Hatim, Zhyar High School):
+ * Chapter 1, Chapter 2 sections 2-1 and 2-2 (projectile and relative motion excluded) and Chapter 3 up to page 116.
+ * It follows the book's conventions: g = 9.81 m/s² (downward, negative), east/north/up positive,
+ * km/h ÷ 3.6 = m/s. Calculations are kept short: one or two quick steps with friendly numbers.
+ *
+ * Row: [type, question, correct answer, three wrong options, explanation?]
+ * True/false rows leave the wrong options empty.
+ */
 type Row = [QuestionType, string, string, string[]?, string?];
-
-const TF = ['True', 'False'];
+const r = String.raw;
 
 const BANK: Record<CategoryId, Record<Difficulty, Row[]>> = {
-  units: {
+  /* ───────────── Section 1-1 Displacement and Velocity ───────────── */
+  motion: {
     easy: [
-      ['mc', 'What is the SI unit of mass?', 'kilogram (kg)', ['gram (g)', 'kilogram (kg)', 'newton (N)', 'pound (lb)']],
-      ['tf', 'True or false: The SI unit of time is the minute.', 'False', TF, 'The SI base unit of time is the second (s).'],
-      ['short', 'Name the SI unit of temperature.', 'kelvin (K)'],
-      ['mc', 'Which of these is a base (fundamental) quantity in the SI system?', 'Length', ['Speed', 'Force', 'Length', 'Area']],
-      ['mc', 'What does the prefix "kilo" mean?', '$10^{3}$', ['$10^{-3}$', '$10^{3}$', '$10^{6}$', '$10^{2}$']],
+      ['tf', 'True or false: Distance is a vector quantity.', 'False', [], 'Distance is a scalar (magnitude only). Displacement is the vector.'],
+      ['mc', 'Motion is the change in ______ of an object with respect to a reference point over time.', 'position', ['mass', 'temperature', 'shape']],
+      ['mc', 'A coordinate system for specifying the precise location of objects in space is called a:', 'frame of reference', ['displacement', 'resultant', 'free-body diagram']],
+      ['mc', 'What is the SI unit of velocity?', r`$\text{m/s}$`, [r`$\text{km/h}$`, r`$\text{m/s}^2$`, r`$\text{m}$`]],
+      ['tf', r`True or false: The time interval $\Delta t$ is always positive.`, 'True'],
+      ['mc', 'Using the book’s direction conventions, which direction is negative?', 'West (left)', ['East (right)', 'North (upward)', 'No direction is negative']],
     ],
     moderate: [
-      ['calc', 'Convert $72\\ \\text{km/h}$ into $\\text{m/s}$.', '$20\\ \\text{m/s}$', undefined, '$72 \\times \\frac{1000}{3600} = 20\\ \\text{m/s}$'],
-      ['mc', 'The newton expressed in SI base units is:', '$\\text{kg}\\,\\text{m}\\,\\text{s}^{-2}$', ['$\\text{kg}\\,\\text{m}\\,\\text{s}^{-1}$', '$\\text{kg}\\,\\text{m}\\,\\text{s}^{-2}$', '$\\text{kg}\\,\\text{m}^2\\,\\text{s}^{-2}$', '$\\text{kg}\\,\\text{s}^{-2}$'], 'From $F = ma$: kg × m/s².'],
-      ['calc', 'Write $0.000\\,45\\ \\text{m}$ in scientific notation.', '$4.5 \\times 10^{-4}\\ \\text{m}$'],
-      ['mc', 'How many milliseconds are in $2.5\\ \\text{s}$?', '2500 ms', ['25 ms', '250 ms', '2500 ms', '25 000 ms']],
+      ['calc', r`Convert $72\ \text{km/h}$ into $\text{m/s}$.`, r`$20\ \text{m/s}$`, [r`$259.2\ \text{m/s}$`, r`$2\ \text{m/s}$`, r`$36\ \text{m/s}$`], r`$72 \div 3.6 = 20\ \text{m/s}$`],
+      ['calc', r`Convert $10\ \text{m/s}$ into $\text{km/h}$.`, r`$36\ \text{km/h}$`, [r`$2.8\ \text{km/h}$`, r`$360\ \text{km/h}$`, r`$13.6\ \text{km/h}$`], r`$10 \times 3.6 = 36\ \text{km/h}$`],
+      ['calc', r`A ladybug moves from $x_i = 12\ \text{m}$ to $x_f = 21\ \text{m}$. What is its displacement?`, r`$+9\ \text{m}$`, [r`$-9\ \text{m}$`, r`$33\ \text{m}$`, r`$21\ \text{m}$`], r`$\Delta x = x_f - x_i = 21 - 12 = 9\ \text{m}$`],
+      ['calc', r`A cyclist rides $4\ \text{m}$, then $3\ \text{m}$, then $5\ \text{m}$ straight back to the starting point. What are the distance and the displacement?`, r`Distance $12\ \text{m}$, displacement $0\ \text{m}$`, [r`Distance $0\ \text{m}$, displacement $12\ \text{m}$`, r`Distance $12\ \text{m}$, displacement $12\ \text{m}$`, r`Distance $5\ \text{m}$, displacement $0\ \text{m}$`], 'Distance adds the whole path. The cyclist ends where they started, so the displacement is zero.'],
+      ['mc', 'On a position–time graph, the slope of the line gives the:', 'velocity', ['acceleration', 'distance travelled', 'time interval']],
+      ['calc', r`A car drives $370\ \text{km}$ west in $5\ \text{h}$. What is its average velocity?`, r`$74\ \text{km/h}$ west`, [r`$74\ \text{km/h}$ east`, r`$1850\ \text{km/h}$ west`, r`$365\ \text{km/h}$ west`], r`$v_{avg} = \dfrac{\Delta x}{\Delta t} = \dfrac{-370}{5} = -74\ \text{km/h}$, i.e. west`],
     ],
     hard: [
-      ['calc', 'A cube has sides of $2.0\\ \\text{cm}$. Express its volume in $\\text{m}^3$.', '$8.0 \\times 10^{-6}\\ \\text{m}^3$', undefined, '$V = (0.020\\ \\text{m})^3 = 8.0 \\times 10^{-6}\\ \\text{m}^3$'],
-      ['mc', 'Which unit is equivalent to the joule?', '$\\text{kg}\\,\\text{m}^2\\,\\text{s}^{-2}$', ['$\\text{kg}\\,\\text{m}\\,\\text{s}^{-2}$', '$\\text{kg}\\,\\text{m}^2\\,\\text{s}^{-2}$', '$\\text{kg}\\,\\text{m}^2\\,\\text{s}^{-3}$', '$\\text{kg}\\,\\text{m}^{-1}\\,\\text{s}^{-2}$'], '1 J = 1 N·m = kg·m²/s².'],
-      ['calc', 'Convert a density of $1\\ \\text{g/cm}^3$ into $\\text{kg/m}^3$.', '$1000\\ \\text{kg/m}^3$', undefined, '$1\\ \\text{g/cm}^3 = \\frac{10^{-3}\\ \\text{kg}}{10^{-6}\\ \\text{m}^3} = 1000\\ \\text{kg/m}^3$'],
-      ['mc', 'Using base units, which expression has the units of power (watt)?', '$\\text{kg}\\,\\text{m}^2\\,\\text{s}^{-3}$', ['$\\text{kg}\\,\\text{m}^2\\,\\text{s}^{-2}$', '$\\text{kg}\\,\\text{m}^2\\,\\text{s}^{-3}$', '$\\text{kg}\\,\\text{m}\\,\\text{s}^{-3}$', '$\\text{kg}\\,\\text{m}^{-1}\\,\\text{s}^{-2}$'], 'W = J/s = kg·m²/s³.'],
+      ['calc', r`An athlete swims to the far end of a $50\ \text{m}$ pool and back to the start in $42\ \text{s}$. What is the average velocity for the round trip?`, r`$0\ \text{m/s}$`, [r`$2.4\ \text{m/s}$`, r`$1.2\ \text{m/s}$`, r`$-2.4\ \text{m/s}$`], 'The total displacement is −50 + 50 = 0 m, so the average velocity is zero (the average speed would be 100/42 ≈ 2.4 m/s).'],
+      ['mc', 'A position–time graph is a horizontal straight line. What is the object doing?', 'It is at rest (zero velocity)', ['Moving with constant positive velocity', 'Speeding up', 'Moving with constant negative velocity'], 'The slope is zero, so the velocity is zero.'],
+      ['mc', 'How is the instantaneous velocity found from a position–time graph?', 'From the slope of the tangent line at that instant', ['From the area under the graph', 'From the position value at that instant', 'From the slope of a line from the origin'], 'The book: the slope of the tangent line equals the instantaneous velocity.'],
+      ['calc', r`Sardar runs with an average velocity of $6\ \text{m/s}$ east for $100\ \text{s}$. What is his displacement?`, r`$600\ \text{m}$ east`, [r`$600\ \text{m}$ west`, r`$16.7\ \text{m}$ east`, r`$106\ \text{m}$ east`], r`$\Delta x = v_{avg} \Delta t = 6 \times 100 = 600\ \text{m}$`],
+      ['mc', 'What does a car’s speedometer show?', 'Instantaneous speed, without direction', ['Average velocity', 'Instantaneous velocity with direction', 'Total displacement']],
     ],
   },
+
+  /* ───────────── Section 1-2 Acceleration ───────────── */
+  acceleration: {
+    easy: [
+      ['mc', 'Acceleration is the rate of change of:', 'velocity', ['displacement', 'distance', 'mass']],
+      ['mc', 'What is the SI unit of acceleration?', r`$\text{m/s}^2$`, [r`$\text{m/s}$`, r`$\text{N}$`, r`$\text{m}^2\text{/s}$`]],
+      ['tf', r`True or false: If an object comes to a stop, its final velocity is $v_f = 0$.`, 'True'],
+      ['tf', 'True or false: An object moving with a constant velocity has zero acceleration.', 'True'],
+      ['mc', 'When an object slows down, its acceleration is:', 'opposite in direction to its velocity', ['in the same direction as its velocity', 'always zero', 'perpendicular to its velocity']],
+    ],
+    moderate: [
+      ['calc', r`A car speeds up from $5\ \text{m/s}$ to $15\ \text{m/s}$ in $5\ \text{s}$. What is its acceleration?`, r`$2\ \text{m/s}^2$`, [r`$4\ \text{m/s}^2$`, r`$3\ \text{m/s}^2$`, r`$50\ \text{m/s}^2$`], r`$a = \dfrac{v_f - v_i}{\Delta t} = \dfrac{15 - 5}{5} = 2\ \text{m/s}^2$`],
+      ['calc', r`A shuttle bus moving at $9.0\ \text{m/s}$ stops with an acceleration of $-1.8\ \text{m/s}^2$. How long does it take to stop?`, r`$5\ \text{s}$`, [r`$16.2\ \text{s}$`, r`$0.2\ \text{s}$`, r`$10\ \text{s}$`], r`$\Delta t = \dfrac{v_f - v_i}{a} = \dfrac{0 - 9}{-1.8} = 5\ \text{s}$`],
+      ['mc', 'An object moves west (negative velocity) and is speeding up. What is the sign of its acceleration?', 'Negative', ['Positive', 'Zero', 'It cannot be determined'], 'Speeding up: acceleration has the same direction (sign) as the velocity.'],
+      ['mc', 'A ball with a negative initial velocity slows down. What is the sign of its acceleration?', 'Positive', ['Negative', 'Zero', 'It depends on its mass'], 'Slowing down: acceleration is opposite to the velocity.'],
+      ['mc', r`Which equation is used when $\Delta x$ is neither given nor required?`, r`$v_f = v_i + a\Delta t$`, [r`$v_f^2 = v_i^2 + 2a\Delta x$`, r`$\Delta x = v_i\Delta t + \tfrac12 a\Delta t^2$`, r`$\Delta x = \tfrac12 (v_i + v_f)\Delta t$`]],
+      ['calc', r`A car starts from rest and accelerates at $3\ \text{m/s}^2$ for $4\ \text{s}$. What is its final velocity?`, r`$12\ \text{m/s}$`, [r`$7\ \text{m/s}$`, r`$0.75\ \text{m/s}$`, r`$24\ \text{m/s}$`], r`$v_f = v_i + a\Delta t = 0 + 3 \times 4 = 12\ \text{m/s}$`],
+    ],
+    hard: [
+      ['calc', r`A racing car slows uniformly from $40\ \text{m/s}$ to rest in $5\ \text{s}$. How far does it travel while braking?`, r`$100\ \text{m}$`, [r`$200\ \text{m}$`, r`$8\ \text{m}$`, r`$40\ \text{m}$`], r`$\Delta x = \tfrac12 (v_i + v_f)\Delta t = \tfrac12 (40 + 0)(5) = 100\ \text{m}$`],
+      ['calc', r`A plane starts from rest and accelerates at $4\ \text{m/s}^2$ for $10\ \text{s}$. What is its displacement?`, r`$200\ \text{m}$`, [r`$400\ \text{m}$`, r`$40\ \text{m}$`, r`$20\ \text{m}$`], r`$\Delta x = v_i\Delta t + \tfrac12 a\Delta t^2 = 0 + \tfrac12 (4)(10)^2 = 200\ \text{m}$`],
+      ['calc', r`A stroller starts from rest with an acceleration of $2\ \text{m/s}^2$. What is its speed after travelling $25\ \text{m}$?`, r`$10\ \text{m/s}$`, [r`$50\ \text{m/s}$`, r`$100\ \text{m/s}$`, r`$5\ \text{m/s}$`], r`$v_f^2 = v_i^2 + 2a\Delta x = 0 + 2(2)(25) = 100 \Rightarrow v_f = 10\ \text{m/s}$`],
+      ['mc', 'Car A has a greater instantaneous velocity than car B. Does car A necessarily have a greater acceleration?', 'No — acceleration depends on how fast the velocity changes, not on its value', ['Yes, always', 'Yes, if both move in the same direction', 'No — car A must have a smaller acceleration'], 'Example: car A at a constant 100 km/h has zero acceleration, while car B at 80 km/h may be speeding up.'],
+      ['mc', 'A velocity–time graph is a horizontal line above the time axis. What does it show?', 'Constant positive velocity and zero acceleration', ['The object is at rest', 'Constant positive acceleration', 'The object is slowing down']],
+    ],
+  },
+
+  /* ───────────── Section 1-3 Falling Objects ───────────── */
+  freefall: {
+    easy: [
+      ['mc', 'Free fall is the motion of a body under the action of only:', 'its weight (gravity)', ['friction', 'air resistance', 'the normal force']],
+      ['mc', 'What is the free-fall acceleration near the Earth’s surface?', r`$9.81\ \text{m/s}^2$ downward`, [r`$9.81\ \text{m/s}^2$ upward`, r`$98.1\ \text{m/s}^2$ downward`, r`$1.62\ \text{m/s}^2$ downward`]],
+      ['tf', 'True or false: In a vacuum, a hammer and a feather dropped together hit the ground at the same time.', 'True', [], 'Without air resistance all objects fall with the same acceleration, whatever their mass.'],
+      ['tf', 'True or false: At the highest point of a ball thrown straight up, its acceleration is zero.', 'False', [], r`Its velocity is zero there, but the acceleration is still $-9.81\ \text{m/s}^2$.`],
+      ['mc', 'If an object is simply dropped, its initial velocity is:', r`$0\ \text{m/s}$`, [r`$9.81\ \text{m/s}$`, r`$-9.81\ \text{m/s}$`, 'equal to its final velocity']],
+    ],
+    moderate: [
+      ['mc', 'A ball is thrown straight up. What is its velocity at the highest point?', 'Zero', ['Its maximum value', r`$9.81\ \text{m/s}$`, 'Equal to its initial velocity']],
+      ['mc', 'A ball is moving upward after being thrown. Which is true (up is positive)?', r`$v$ is positive, $g$ is negative, so the ball slows down`, [r`$v$ and $g$ are both positive, so it speeds up`, r`$v$ is negative and $g$ is positive`, r`$g$ is zero on the way up`]],
+      ['calc', r`A stone is dropped from rest. What is its speed after $2\ \text{s}$? ($g = 9.81\ \text{m/s}^2$)`, r`$19.6\ \text{m/s}$`, [r`$9.81\ \text{m/s}$`, r`$4.9\ \text{m/s}$`, r`$39.2\ \text{m/s}$`], r`$v_f = v_i + g\Delta t = 0 + 9.81 \times 2 \approx 19.6\ \text{m/s}$ (downward)`],
+      ['mc', r`One child drops a ball; another throws a ball downward at $10\ \text{m/s}$. What is the acceleration of each ball?`, r`Both $-9.81\ \text{m/s}^2$`, ['The thrown ball has the larger acceleration', 'The dropped ball has the larger acceleration', r`The thrown ball: $10\ \text{m/s}^2$; the dropped ball: $9.81\ \text{m/s}^2$`]],
+      ['mc', r`A tennis ball is thrown straight up at $+8.0\ \text{m/s}$. Ignoring air, what is its velocity when it returns to the starting point?`, r`$-8.0\ \text{m/s}$`, [r`$0\ \text{m/s}$`, r`$+8.0\ \text{m/s}$`, r`$-16\ \text{m/s}$`], 'Same speed, opposite direction (now moving down).'],
+    ],
+    hard: [
+      ['calc', r`A pebble is dropped into a well and hits the water $2\ \text{s}$ later. How deep is the water surface? ($g = 9.81\ \text{m/s}^2$)`, r`$19.6\ \text{m}$`, [r`$39.2\ \text{m}$`, r`$9.81\ \text{m}$`, r`$4.9\ \text{m}$`], r`$\Delta y = \tfrac12 g\Delta t^2 = \tfrac12 (9.81)(2)^2 \approx 19.6\ \text{m}$`],
+      ['calc', r`A ball is thrown straight up at $19.62\ \text{m/s}$. How long does it take to reach the highest point? ($g = 9.81\ \text{m/s}^2$)`, r`$2\ \text{s}$`, [r`$1\ \text{s}$`, r`$4\ \text{s}$`, r`$0.5\ \text{s}$`], r`At the top $v_f = 0$: $\Delta t = \dfrac{0 - 19.62}{-9.81} = 2\ \text{s}$`],
+      ['mc', 'Without air resistance, a 5 kg ball and a 1 kg ball are dropped together from the same height. Which lands first?', 'They land at the same time', ['The 5 kg ball', 'The 1 kg ball', 'It depends on the height']],
+      ['mc', r`A gymnast leaves the bar once with $+4.0\ \text{m/s}$ and once with $-3.0\ \text{m/s}$ from the same height. What is his acceleration in each case?`, r`$-9.81\ \text{m/s}^2$ in both cases`, [r`Larger for $+4.0\ \text{m/s}$`, r`Larger for $-3.0\ \text{m/s}$`, 'Zero at the start of each dismount']],
+      ['mc', 'What shape is the position–time graph of a basketball thrown straight up?', 'A curve that rises, peaks, then falls', ['A straight line going up', 'A horizontal straight line', 'A straight line going down'], 'The velocity is not constant (the acceleration is), so the graph curves.'],
+    ],
+  },
+
+  /* ───────────── Section 2-1 Introduction to Vectors ───────────── */
   vectors: {
     easy: [
-      ['mc', 'Which of the following is a vector quantity?', 'Velocity', ['Speed', 'Mass', 'Velocity', 'Time']],
-      ['tf', 'True or false: Distance is a scalar quantity.', 'True', TF],
-      ['short', 'What two things are needed to fully describe a vector?', 'Magnitude and direction'],
-      ['mc', 'Which of these is a scalar quantity?', 'Energy', ['Force', 'Displacement', 'Acceleration', 'Energy']],
+      ['mc', 'Which of these is a vector quantity?', 'Force', ['Mass', 'Time', 'Temperature']],
+      ['mc', 'Which of these is a scalar quantity?', 'Work', ['Displacement', 'Acceleration', 'Momentum']],
+      ['tf', 'True or false: A scalar quantity has both magnitude and direction.', 'False', [], 'A scalar has magnitude only; a vector has magnitude and direction.'],
+      ['mc', 'In a diagram, the length of a vector arrow is proportional to the vector’s:', 'magnitude', ['direction', 'unit', 'time']],
+      ['mc', 'A vector that represents the sum of two or more vectors is called the:', 'resultant', ['component', 'scalar', 'normal']],
     ],
     moderate: [
-      ['calc', 'Two forces of $6\\ \\text{N}$ and $8\\ \\text{N}$ act on an object in the same direction. What is the resultant force?', '$14\\ \\text{N}$'],
-      ['calc', 'Two forces of $6\\ \\text{N}$ and $8\\ \\text{N}$ act at right angles. Find the magnitude of the resultant.', '$10\\ \\text{N}$', undefined, '$\\sqrt{6^2 + 8^2} = 10\\ \\text{N}$'],
-      ['calc', 'A student walks $5\\ \\text{m}$ east and then $5\\ \\text{m}$ west. What is the displacement?', '$0\\ \\text{m}$', undefined, 'Distance is 10 m, but displacement is zero — they end where they began.'],
-      ['mc', 'Forces of $3\\ \\text{N}$ and $5\\ \\text{N}$ act on the same object. Which resultant is IMPOSSIBLE?', '$9\\ \\text{N}$', ['$2\\ \\text{N}$', '$5\\ \\text{N}$', '$8\\ \\text{N}$', '$9\\ \\text{N}$'], 'The resultant must lie between 2 N and 8 N.'],
+      ['mc', 'Which of these additions is NOT allowed?', r`$5\ \text{m/s} + 4\ \text{m}$`, [r`$3\ \text{m east} + 5\ \text{m east}$`, r`$+7\ \text{cm} + (-5\ \text{cm})$`, r`$10\ \text{N} + 4\ \text{N}$ along the same line`], 'Only vectors of the same type and units can be added.'],
+      ['calc', r`Find $+7\ \text{cm} + (-5\ \text{cm})$.`, r`$+2\ \text{cm}$`, [r`$+12\ \text{cm}$`, r`$-2\ \text{cm}$`, r`$-12\ \text{cm}$`]],
+      ['mc', 'In the tip-to-tail method, the resultant is drawn from:', 'the tail of the first vector to the tip of the last vector', ['the tip of the first vector to the tail of the second vector', 'the tail of the second vector to the tip of the first vector', 'the origin to the middle of the last vector']],
+      ['mc', 'For a plane’s flight, which of these is a vector?', 'The displacement of the flight', ['The duration of the flight', 'The number of passengers', 'The amount of fuel needed']],
+      ['mc', 'Which pair are BOTH vector quantities?', 'Velocity and force', ['Speed and distance', 'Mass and velocity', 'Time and displacement']],
     ],
     hard: [
-      ['calc', 'A plane flies north at $300\\ \\text{km/h}$ while the wind blows east at $40\\ \\text{km/h}$. Find the magnitude of the plane\'s resultant velocity (to 3 s.f.).', '$\\approx 303\\ \\text{km/h}$', undefined, '$\\sqrt{300^2+40^2} = \\sqrt{91600} \\approx 303\\ \\text{km/h}$'],
-      ['calc', 'A force of $20\\ \\text{N}$ acts at $30^\\circ$ above the horizontal. Find its horizontal and vertical components.', '$F_x \\approx 17.3\\ \\text{N},\\ F_y = 10\\ \\text{N}$', undefined, '$F_x = 20\\cos 30^\\circ \\approx 17.3\\ \\text{N}$, $F_y = 20\\sin 30^\\circ = 10\\ \\text{N}$'],
-      ['calc', 'A hiker walks $3\\ \\text{km}$ north then $4\\ \\text{km}$ east. Give the magnitude of the displacement and the total distance walked.', 'Displacement $5\\ \\text{km}$; distance $7\\ \\text{km}$'],
-      ['calc', 'A boat heads straight across a river at $4\\ \\text{m/s}$; the current flows at $3\\ \\text{m/s}$. The river is $80\\ \\text{m}$ wide. How long does the crossing take, and how far downstream does the boat land?', '$20\\ \\text{s}$; $60\\ \\text{m}$ downstream', undefined, '$t = 80/4 = 20\\ \\text{s}$; drift $= 3 \\times 20 = 60\\ \\text{m}$'],
+      ['mc', 'A water particle in a fountain travels through an 85 m system and returns to the same point. What is its displacement for one cycle?', r`$0\ \text{m}$`, [r`$85\ \text{m}$`, r`$170\ \text{m}$`, r`$42.5\ \text{m}$`], 'It ends where it started, so the displacement is zero (the distance is 85 m).'],
+      ['mc', r`Why can’t $10\ \text{m} + 10\ \text{cm}$ be added directly?`, 'The units are different; they must be in the same unit first', ['Displacement vectors can never be added', 'Centimetres are a scalar unit', 'The answer would be negative']],
+      ['calc', r`Add the displacements: $3\ \text{m}$ east, $5\ \text{m}$ east and $2\ \text{m}$ west.`, r`$6\ \text{m}$ east`, [r`$10\ \text{m}$ east`, r`$6\ \text{m}$ west`, r`$4\ \text{m}$ east`], r`$3 + 5 + (-2) = 6\ \text{m}$ east`],
+      ['mc', 'How is a vector such as velocity written to show it is a vector?', r`In bold ($\mathbf{v}$) or with an arrow on top ($\vec{v}$)`, ['In italics only', 'With a capital letter', 'Inside brackets']],
     ],
   },
-  kinematics: {
+
+  /* ───────────── Section 2-2 Vector Operations ───────────── */
+  vectorops: {
     easy: [
-      ['short', 'What is the definition of acceleration?', 'Rate of change of velocity'],
-      ['mc', 'What is the SI unit of acceleration?', '$\\text{m/s}^2$', ['$\\text{m/s}$', '$\\text{m/s}^2$', '$\\text{m}^2\\text{/s}$', '$\\text{km/h}$']],
-      ['tf', 'True or false: An object moving at constant speed in a circle has zero acceleration.', 'False', TF, 'Its direction keeps changing, so its velocity changes — it is accelerating.'],
-      ['mc', 'On a distance–time graph, the gradient (slope) represents:', 'Speed', ['Acceleration', 'Speed', 'Distance', 'Force']],
-      ['calc', 'A car travels $100\\ \\text{m}$ in $5\\ \\text{s}$. What is its average speed?', '$20\\ \\text{m/s}$'],
+      ['mc', 'Two vectors point in the same direction. The magnitude of the resultant is found by:', 'adding their magnitudes', ['subtracting their magnitudes', 'multiplying their magnitudes', 'using the Pythagorean theorem']],
+      ['mc', 'Two vectors point in opposite directions. The resultant points in the direction of:', 'the larger vector', ['the smaller vector', 'neither (it is perpendicular)', 'east, always']],
+      ['mc', 'The magnitude of the resultant of two perpendicular vectors is found using:', 'the Pythagorean theorem', ['simple addition', 'simple subtraction', 'multiplication']],
+      ['tf', 'True or false: The components of a vector are its projections along the axes of a coordinate system.', 'True'],
+      ['mc', 'In the direction "35° south of east", the angle is measured from:', 'east', ['south', 'north', 'west'], 'The angle is always with the second word.'],
     ],
     moderate: [
-      ['calc', 'A car accelerates from rest to $20\\ \\text{m/s}$ in $4\\ \\text{s}$. What is its acceleration?', '$5\\ \\text{m/s}^2$'],
-      ['mc', 'The area under a velocity–time graph gives:', 'Displacement', ['Acceleration', 'Displacement', 'Speed', 'Force']],
-      ['calc', 'Complete the equation of motion: $v = u + \\;?$', '$at$', undefined, '$v = u + at$'],
-      ['calc', 'A ball is dropped from rest. Taking $g = 10\\ \\text{m/s}^2$, what is its speed after $3\\ \\text{s}$?', '$30\\ \\text{m/s}$'],
+      ['calc', r`A student walks $3\ \text{m}$ east and then $4\ \text{m}$ north. What is the magnitude of the displacement?`, r`$5\ \text{m}$`, [r`$7\ \text{m}$`, r`$1\ \text{m}$`, r`$12\ \text{m}$`], r`$d = \sqrt{3^2 + 4^2} = 5\ \text{m}$`],
+      ['calc', r`Two perpendicular displacements of $6\ \text{m}$ and $8\ \text{m}$. What is the resultant magnitude?`, r`$10\ \text{m}$`, [r`$14\ \text{m}$`, r`$2\ \text{m}$`, r`$48\ \text{m}$`], r`$\sqrt{6^2 + 8^2} = 10\ \text{m}$`],
+      ['calc', r`A truck travels $8\ \text{km}$ east, $3\ \text{km}$ west, then $12\ \text{km}$ east. What is its total displacement?`, r`$17\ \text{km}$ east`, [r`$23\ \text{km}$ east`, r`$17\ \text{km}$ west`, r`$7\ \text{km}$ east`], r`$8 - 3 + 12 = 17\ \text{km}$ east`],
+      ['calc', r`The same truck travels $8\ \text{km}$ east, $3\ \text{km}$ west, then $12\ \text{km}$ east. What distance has it travelled?`, r`$23\ \text{km}$`, [r`$17\ \text{km}$`, r`$7\ \text{km}$`, r`$20\ \text{km}$`], 'Distance adds every part of the path: 8 + 3 + 12 = 23 km.'],
+      ['mc', r`A vector $v$ makes angle $\theta$ with the x-axis. Its x-component is:`, r`$v\cos\theta$`, [r`$v\sin\theta$`, r`$v\tan\theta$`, r`$v / \cos\theta$`], 'Use cosine for the axis the angle is attached to.'],
+      ['mc', r`A cat climbs $5\ \text{m}$ straight up a tree. What are the components of its displacement?`, r`$\Delta x = 0\ \text{m}$, $\Delta y = 5\ \text{m}$`, [r`$\Delta x = 5\ \text{m}$, $\Delta y = 0\ \text{m}$`, r`$\Delta x = 2.5\ \text{m}$, $\Delta y = 2.5\ \text{m}$`, r`$\Delta x = 5\ \text{m}$, $\Delta y = 5\ \text{m}$`]],
     ],
     hard: [
-      ['calc', 'A car moving at $30\\ \\text{m/s}$ brakes uniformly and stops in $6\\ \\text{s}$. How far does it travel while braking?', '$90\\ \\text{m}$', undefined, '$s = \\frac{(u+v)}{2}t = \\frac{30+0}{2}\\times 6 = 90\\ \\text{m}$'],
-      ['calc', 'A stone is dropped from a cliff and hits the ground $4\\ \\text{s}$ later. Taking $g = 10\\ \\text{m/s}^2$, how high is the cliff?', '$80\\ \\text{m}$', undefined, '$s = \\tfrac12 g t^2 = \\tfrac12 (10)(16) = 80\\ \\text{m}$'],
-      ['calc', 'A ball is thrown straight up at $20\\ \\text{m/s}$. Taking $g = 10\\ \\text{m/s}^2$, find the maximum height reached.', '$20\\ \\text{m}$', undefined, '$v^2 = u^2 - 2gs \\Rightarrow 0 = 400 - 20s \\Rightarrow s = 20\\ \\text{m}$'],
-      ['calc', 'A train accelerates uniformly from $10\\ \\text{m/s}$ to $30\\ \\text{m/s}$ over a distance of $200\\ \\text{m}$. Find its acceleration.', '$2\\ \\text{m/s}^2$', undefined, '$v^2 = u^2 + 2as \\Rightarrow 900 = 100 + 400a \\Rightarrow a = 2\\ \\text{m/s}^2$'],
+      ['calc', r`A force of $10\ \text{N}$ acts at $30^\circ$ above the horizontal. What is its vertical component? ($\sin 30^\circ = 0.5$)`, r`$5\ \text{N}$`, [r`$8.7\ \text{N}$`, r`$10\ \text{N}$`, r`$20\ \text{N}$`], r`$F_y = F\sin\theta = 10 \times 0.5 = 5\ \text{N}$`],
+      ['calc', r`A fish swims at $3\ \text{m/s}$ straight across a river that flows at $4\ \text{m/s}$. What is the fish’s resultant speed?`, r`$5\ \text{m/s}$`, [r`$7\ \text{m/s}$`, r`$1\ \text{m/s}$`, r`$12\ \text{m/s}$`], r`The velocities are perpendicular: $\sqrt{3^2 + 4^2} = 5\ \text{m/s}$`],
+      ['mc', 'Why do we resolve vectors that are not perpendicular into components before adding them?', 'Because the Pythagorean theorem and tan θ only work for perpendicular vectors', ['Because components are scalars', 'Because vectors can only point east or north', 'To make the vectors longer']],
+      ['mc', r`A car is displaced $10\ \text{km}$ at $45^\circ$ north of east. How do its east and north components compare?`, r`They are equal (about $7.1\ \text{km}$ each)`, ['The north component is larger', 'The east component is larger', r`Both are $10\ \text{km}$`], r`$\cos 45^\circ = \sin 45^\circ$, so both components are $10 \times 0.707 \approx 7.1\ \text{km}$.`],
+      ['mc', 'The direction of the resultant of two perpendicular vectors is found with:', r`$\theta = \tan^{-1}\left(\dfrac{\text{opposite}}{\text{adjacent}}\right)$`, [r`$\theta = \sin^{-1}\left(\dfrac{\text{adjacent}}{\text{opposite}}\right)$`, r`$\theta = \text{opposite} \times \text{adjacent}$`, r`$\theta = \cos^{-1}(\text{opposite})$`]],
     ],
   },
-  newton: {
+
+  /* ───────────── Section 3-1 Changes in Motion ───────────── */
+  force: {
     easy: [
-      ['short', "State Newton's first law of motion.", 'An object stays at rest or moves with constant velocity unless a resultant (unbalanced) force acts on it.'],
-      ['mc', 'The tendency of an object to resist changes in its motion is called:', 'Inertia', ['Momentum', 'Inertia', 'Friction', 'Weight']],
-      ['tf', "True or false: According to Newton's third law, action and reaction forces act on the same object.", 'False', TF, 'They act on different objects.'],
-      ['mc', 'Which equation expresses Newton\'s second law?', '$F = ma$', ['$F = mv$', '$F = ma$', '$F = m/a$', '$F = mg h$']],
+      ['mc', 'What is the SI unit of force?', 'newton (N)', ['kilogram (kg)', 'joule (J)', r`$\text{m/s}^2$`]],
+      ['mc', 'One newton is equal to:', r`$1\ \text{kg}\cdot\text{m/s}^2$`, [r`$1\ \text{kg}\cdot\text{m/s}$`, r`$1\ \text{kg/(m}\cdot\text{s}^2)$`, r`$1\ \text{g}\cdot\text{cm/s}^2$`]],
+      ['tf', 'True or false: Force is a scalar quantity.', 'False', [], 'Force has magnitude and direction, so it is a vector.'],
+      ['mc', 'Which of these is a field force?', 'Magnetic force', ['Friction', 'Tension', 'Normal force']],
+      ['mc', 'Which of these is a contact force?', 'Friction', ['Gravitational force', 'Electric force', 'Magnetic force']],
     ],
     moderate: [
-      ['calc', 'A resultant force of $30\\ \\text{N}$ acts on a $6\\ \\text{kg}$ mass. What is its acceleration?', '$5\\ \\text{m/s}^2$'],
-      ['mc', 'A book rests on a table. The reaction to the Earth pulling the book down is:', 'The book pulling the Earth up', ['The table pushing the book up', 'The book pushing the table down', 'The book pulling the Earth up', 'Friction on the book'], 'Newton\'s third-law pairs are the same type of force on two different objects.'],
-      ['calc', 'What is the weight of a $50\\ \\text{kg}$ student on Earth? Take $g = 10\\ \\text{N/kg}$.', '$500\\ \\text{N}$'],
-      ['mc', 'If the resultant force on a moving object becomes zero, the object will:', 'Continue at constant velocity', ['Stop immediately', 'Slow down gradually', 'Continue at constant velocity', 'Speed up']],
+      ['mc', 'A diagram of an object with arrows for all the forces acting on it is called a:', 'force (free-body) diagram', ['position–time graph', 'vector component', 'frame of reference']],
+      ['mc', r`In a force diagram, the normal force $F_N$ points:`, 'perpendicular to the surface', ['parallel to the surface', 'always downward', 'in the direction of motion']],
+      ['mc', 'Pressing a ball against a wall shows that a force can:', 'change an object’s shape', ['start an object moving', 'change an object’s direction', 'stop a moving object']],
+      ['mc', 'The effect of a force depends on its:', 'magnitude and direction', ['magnitude only', 'direction only', 'colour and shape']],
+      ['mc', 'Which is an example of a force changing the direction of motion?', 'A bat hitting a baseball', ['Brakes stopping a car', 'Pushing a stationary car forward', 'Squeezing a sponge']],
     ],
     hard: [
-      ['calc', 'A $1200\\ \\text{kg}$ car has a driving force of $3000\\ \\text{N}$ and a total resistive force of $600\\ \\text{N}$. Find its acceleration.', '$2\\ \\text{m/s}^2$', undefined, '$a = \\frac{3000-600}{1200} = 2\\ \\text{m/s}^2$'],
-      ['calc', 'A $60\\ \\text{kg}$ person stands in a lift accelerating upward at $2\\ \\text{m/s}^2$. What force does the floor exert on them? ($g = 10\\ \\text{m/s}^2$)', '$720\\ \\text{N}$', undefined, '$N - mg = ma \\Rightarrow N = 60(10+2) = 720\\ \\text{N}$'],
-      ['calc', 'A $2\\ \\text{kg}$ block and a $3\\ \\text{kg}$ block are in contact on a frictionless floor. A $10\\ \\text{N}$ push acts on the $2\\ \\text{kg}$ block. Find the acceleration and the force between the blocks.', '$a = 2\\ \\text{m/s}^2$; contact force $= 6\\ \\text{N}$', undefined, '$a = 10/5 = 2\\ \\text{m/s}^2$; force on 3 kg block $= 3 \\times 2 = 6\\ \\text{N}$'],
-      ['calc', 'A $0.5\\ \\text{kg}$ ball accelerates from rest to $8\\ \\text{m/s}$ in $0.2\\ \\text{s}$. What average resultant force acts on it?', '$20\\ \\text{N}$', undefined, '$a = 8/0.2 = 40\\ \\text{m/s}^2$; $F = 0.5 \\times 40 = 20\\ \\text{N}$'],
+      ['mc', 'While a football is being kicked (ignore air resistance), which forces act on it?', 'Gravity and the force from the kicker', ['Only the force from the kicker', 'Only gravity', 'Gravity, friction and tension']],
+      ['mc', 'Why is gravity called a field force?', 'It acts between objects without physical contact', ['It only acts on a playing field', 'It needs contact between surfaces', 'It is always weaker than contact forces']],
+      ['mc', r`In a force diagram, the kinetic friction $F_k$ points:`, 'opposite to the motion, parallel to the surface', ['in the direction of motion', 'perpendicular to the surface', 'straight down']],
+      ['mc', 'Which list contains ONLY contact forces?', 'Tension, friction, normal force', ['Tension, gravity, friction', 'Magnetic force, normal force, thrust', 'Electric force, gravity, magnetic force']],
     ],
   },
-  forces: {
+
+  /* ───────────── Section 3-2 Newton's First Law ───────────── */
+  firstlaw: {
     easy: [
-      ['short', 'What is the SI unit of force?', 'newton (N)'],
-      ['tf', 'True or false: Friction always acts in the same direction as motion.', 'False', TF, 'Friction opposes motion (or the tendency to move).'],
-      ['mc', 'The force of gravity acting on an object\'s mass is called its:', 'Weight', ['Inertia', 'Density', 'Weight', 'Pressure']],
-      ['mc', 'Which change usually REDUCES friction between surfaces?', 'Adding a lubricant', ['Making surfaces rougher', 'Adding a lubricant', 'Pressing surfaces together harder', 'Adding sand']],
+      ['mc', 'Newton’s first law is often called the law of:', 'inertia', ['acceleration', 'action and reaction', 'gravity']],
+      ['mc', 'Inertia is:', 'the tendency of an object to maintain its state of motion', ['the force that stops moving objects', 'the rate of change of velocity', 'the weight of an object']],
+      ['mc', 'Inertia is measured by an object’s:', 'mass', ['weight', 'speed', 'volume'], 'More mass means more inertia.'],
+      ['tf', 'True or false: An object at rest can still have forces acting on it.', 'True', [], 'The forces are balanced, so the net force is zero.'],
+      ['mc', 'Equilibrium is the state in which:', 'there is no change in the body’s motion (net force is zero)', ['the object must be at rest', 'only one force acts', 'the object is speeding up']],
     ],
     moderate: [
-      ['calc', 'A box needs a normal force of $50\\ \\text{N}$ and $\\mu = 0.4$. Find the friction force (using $f = \\mu N$).', '$20\\ \\text{N}$'],
-      ['mc', 'An object falls at terminal velocity. Which statement is correct?', 'Air resistance equals weight', ['Air resistance is zero', 'Air resistance equals weight', 'Weight is greater than air resistance', 'The object is accelerating'], 'Forces are balanced, so acceleration is zero.'],
-      ['calc', 'A spring obeys Hooke\'s law with $k = 200\\ \\text{N/m}$. How much force stretches it by $0.05\\ \\text{m}$?', '$10\\ \\text{N}$', undefined, '$F = kx = 200 \\times 0.05 = 10\\ \\text{N}$'],
-      ['mc', 'An astronaut travels from Earth to the Moon. What happens?', 'Mass stays the same, weight decreases', ['Mass and weight both decrease', 'Mass stays the same, weight decreases', 'Mass decreases, weight stays the same', 'Both stay the same']],
+      ['calc', r`A force of $15\ \text{N}$ east and a force of $10\ \text{N}$ west act on a box. What is the net force?`, r`$5\ \text{N}$ east`, [r`$25\ \text{N}$ east`, r`$5\ \text{N}$ west`, r`$150\ \text{N}$ east`], r`$15 - 10 = 5\ \text{N}$, in the direction of the larger force`],
+      ['calc', r`Two forces of $10\ \text{N}$ east act on a cart. What is the net force?`, r`$20\ \text{N}$ east`, [r`$0\ \text{N}$`, r`$10\ \text{N}$ east`, r`$100\ \text{N}$ east`]],
+      ['calc', r`Forces of $6\ \text{N}$ north and $8\ \text{N}$ east act on an object. What is the magnitude of the net force?`, r`$10\ \text{N}$`, [r`$14\ \text{N}$`, r`$2\ \text{N}$`, r`$48\ \text{N}$`], r`Perpendicular forces: $\sqrt{6^2 + 8^2} = 10\ \text{N}$`],
+      ['mc', r`A car travels west at a constant velocity of $20\ \text{m/s}$. What is the net force on it?`, r`$0\ \text{N}$`, [r`$20\ \text{N}$ west`, r`$20\ \text{N}$ east`, 'It cannot be zero while moving'], 'Constant velocity means zero acceleration, so the net force is zero.'],
+      ['mc', 'A tennis ball and a basketball are hit with the same force. Which accelerates more?', 'The tennis ball, because it has less mass (less inertia)', ['The basketball, because it has more mass', 'Both accelerate equally', 'Neither accelerates']],
+      ['mc', 'Can an object be in equilibrium if only ONE force acts on it?', 'No — the net force would not be zero', ['Yes, if the force is small', 'Yes, if the object is moving', 'Yes, if the force points down']],
     ],
     hard: [
-      ['calc', 'A $10\\ \\text{kg}$ crate is pulled across a floor with a horizontal force of $60\\ \\text{N}$. The coefficient of friction is $0.3$. Find the acceleration. ($g = 10\\ \\text{m/s}^2$)', '$3\\ \\text{m/s}^2$', undefined, '$f = 0.3 \\times 100 = 30\\ \\text{N}$; $a = (60-30)/10 = 3\\ \\text{m/s}^2$'],
-      ['calc', 'A $5\\ \\text{kg}$ block slides on a horizontal surface and decelerates at $2\\ \\text{m/s}^2$ due to friction alone. Find the coefficient of friction. ($g = 10\\ \\text{m/s}^2$)', '$\\mu = 0.2$', undefined, '$\\mu m g = m a \\Rightarrow \\mu = a/g = 0.2$'],
-      ['calc', 'A spring extends by $4\\ \\text{cm}$ when a $2\\ \\text{N}$ weight hangs from it. What extension will a $5\\ \\text{N}$ weight produce (within the elastic limit)?', '$10\\ \\text{cm}$', undefined, '$k = 2/0.04 = 50\\ \\text{N/m}$; $x = 5/50 = 0.1\\ \\text{m}$'],
-      ['short', 'Explain why a car needs a greater braking distance on an icy road.', 'Ice lowers the friction between tyres and road, so the maximum braking force and deceleration are smaller; the same kinetic energy must be removed over a longer distance.'],
+      ['mc', r`A car accelerates downhill under a net force of $3674\ \text{N}$. What force must the brakes add for the car to move at constant velocity?`, r`$3674\ \text{N}$ uphill`, [r`$3674\ \text{N}$ downhill`, r`$7348\ \text{N}$ uphill`, r`$0\ \text{N}$`], 'The net force must become zero, so the brakes must cancel it exactly.'],
+      ['mc', 'If the net force on a moving object becomes zero, the object will:', 'keep moving with constant velocity', ['stop immediately', 'slow down gradually and stop', 'speed up']],
+      ['mc', 'A book rests on a table. Which statement is true?', 'The forces on it are balanced, so the net force is zero', ['No forces act on the book', 'Only gravity acts on the book', 'The normal force is greater than the weight']],
+      ['mc', 'When a bus suddenly stops, passengers lurch forward. Why?', 'Inertia: their bodies tend to keep moving forward', ['A forward force pushes them', 'Gravity suddenly increases', 'The bus pulls them forward']],
+      ['calc', r`Forces of $30\ \text{N}$ north and $40\ \text{N}$ east act on a sailboat. What is the magnitude of the net force?`, r`$50\ \text{N}$`, [r`$70\ \text{N}$`, r`$10\ \text{N}$`, r`$1200\ \text{N}$`], r`$\sqrt{30^2 + 40^2} = 50\ \text{N}$`],
     ],
   },
-  energy: {
+
+  /* ───────────── Section 3-3 Newton's Second and Third Laws ───────────── */
+  laws: {
     easy: [
-      ['short', 'What is the SI unit of energy?', 'joule (J)'],
-      ['mc', 'The energy an object has because of its motion is called:', 'Kinetic energy', ['Potential energy', 'Kinetic energy', 'Thermal energy', 'Chemical energy']],
-      ['tf', 'True or false: Energy can be created but not destroyed.', 'False', TF, 'Energy can be neither created nor destroyed — only transferred or transformed.'],
-      ['mc', 'Work done is calculated using:', '$W = Fd$', ['$W = F/d$', '$W = Fd$', '$W = mv$', '$W = Pt^2$']],
+      ['mc', 'Newton’s second law is written as:', r`$\sum F = ma$`, [r`$F = \dfrac{m}{a}$`, r`$F = mv$`, r`$F = \dfrac{a}{m}$`]],
+      ['tf', 'True or false: The acceleration of an object is always in the direction of the net force.', 'True'],
+      ['mc', 'At a constant net force, the acceleration of an object is ______ its mass.', 'inversely proportional to', ['directly proportional to', 'equal to', 'not related to']],
+      ['mc', 'According to Newton’s third law, action and reaction forces are:', 'equal in magnitude and opposite in direction', ['equal in magnitude and in the same direction', 'unequal and opposite', 'always zero']],
+      ['tf', 'True or false: Action and reaction forces act on the same object.', 'False', [], 'They act on two different objects, so they do not cancel.'],
     ],
     moderate: [
-      ['calc', 'A force of $25\\ \\text{N}$ pushes a box $4\\ \\text{m}$ in the direction of the force. How much work is done?', '$100\\ \\text{J}$'],
-      ['calc', 'Find the kinetic energy of a $2\\ \\text{kg}$ ball moving at $3\\ \\text{m/s}$.', '$9\\ \\text{J}$', undefined, '$E_k = \\tfrac12 m v^2 = \\tfrac12 (2)(9) = 9\\ \\text{J}$'],
-      ['calc', 'A $3\\ \\text{kg}$ book is lifted $2\\ \\text{m}$ onto a shelf. Find the gain in gravitational potential energy. ($g = 10\\ \\text{N/kg}$)', '$60\\ \\text{J}$'],
-      ['mc', 'If the speed of a car doubles, its kinetic energy:', 'Quadruples', ['Halves', 'Doubles', 'Quadruples', 'Stays the same']],
+      ['calc', r`A $6\ \text{kg}$ object accelerates at $2\ \text{m/s}^2$. What is the net force on it?`, r`$12\ \text{N}$`, [r`$3\ \text{N}$`, r`$8\ \text{N}$`, r`$4\ \text{N}$`], r`$F = ma = 6 \times 2 = 12\ \text{N}$`],
+      ['calc', r`A net force of $12\ \text{N}$ acts on a $4\ \text{kg}$ object. What is its acceleration?`, r`$3\ \text{m/s}^2$`, [r`$48\ \text{m/s}^2$`, r`$0.33\ \text{m/s}^2$`, r`$8\ \text{m/s}^2$`], r`$a = \dfrac{F}{m} = \dfrac{12}{4} = 3\ \text{m/s}^2$`],
+      ['calc', r`A ball kicked with a net force of $13\ \text{N}$ accelerates at $6.5\ \text{m/s}^2$. What is its mass?`, r`$2\ \text{kg}$`, [r`$84.5\ \text{kg}$`, r`$0.5\ \text{kg}$`, r`$19.5\ \text{kg}$`], r`$m = \dfrac{F}{a} = \dfrac{13}{6.5} = 2\ \text{kg}$`],
+      ['calc', r`The net force on a $3.5\ \text{kg}$ model airplane is $7\ \text{N}$ forward. What is its acceleration?`, r`$2\ \text{m/s}^2$ forward`, [r`$24.5\ \text{m/s}^2$ forward`, r`$0.5\ \text{m/s}^2$ forward`, r`$10.5\ \text{m/s}^2$ forward`]],
+      ['mc', r`A man pushes on a wall with a force of $200\ \text{N}$. What force does the wall exert on the man?`, r`$200\ \text{N}$, in the opposite direction`, [r`$0\ \text{N}$`, r`$400\ \text{N}$, in the opposite direction`, r`Less than $200\ \text{N}$`]],
+      ['mc', 'A hammer hits a nail downward. What is the reaction force?', 'The nail pushes up on the hammer', ['The wood pushes down on the nail', 'Gravity pulls the hammer down', 'The hand pushes the hammer down']],
     ],
     hard: [
-      ['calc', 'A ball is dropped from a height of $5\\ \\text{m}$. Ignoring air resistance, find its speed just before it hits the ground. ($g = 10\\ \\text{m/s}^2$)', '$10\\ \\text{m/s}$', undefined, '$mgh = \\tfrac12 m v^2 \\Rightarrow v = \\sqrt{2gh} = \\sqrt{100} = 10\\ \\text{m/s}$'],
-      ['calc', 'A motor lifts a $50\\ \\text{kg}$ load $12\\ \\text{m}$ using $8000\\ \\text{J}$ of electrical energy. What is its efficiency? ($g = 10\\ \\text{N/kg}$)', '$75\\%$', undefined, 'Useful $= 50 \\times 10 \\times 12 = 6000\\ \\text{J}$; efficiency $= 6000/8000 = 75\\%$'],
-      ['calc', 'A $1000\\ \\text{kg}$ car slows from $20\\ \\text{m/s}$ to $10\\ \\text{m/s}$. How much work is done by the brakes?', '$1.5 \\times 10^{5}\\ \\text{J}$', undefined, '$\\Delta E_k = \\tfrac12 (1000)(400 - 100) = 150\\,000\\ \\text{J}$'],
-      ['calc', 'A $2\\ \\text{kg}$ trolley rolls from rest down a slope of vertical height $1.8\\ \\text{m}$. Friction does $20\\ \\text{J}$ of work against it. Find its speed at the bottom. ($g = 10\\ \\text{m/s}^2$)', '$4\\ \\text{m/s}$', undefined, '$E_p = 2 \\times 10 \\times 1.8 = 36\\ \\text{J}$; $E_k = 36 - 20 = 16\\ \\text{J} = \\tfrac12 (2) v^2 \\Rightarrow v = 4\\ \\text{m/s}$'],
+      ['mc', 'A small car collides head-on with a heavy truck. Which statement is correct?', 'Both feel the same force, but the car has the greater acceleration', ['The truck feels the greater force', 'The car feels the greater force', 'Both have the same acceleration'], 'Third law: equal forces. Second law: smaller mass → larger acceleration.'],
+      ['mc', 'A boy pulls a wagon; the wagon pulls back on him with an equal force. Why can the wagon still accelerate?', 'The two forces act on different objects, so they do not cancel', ['The boy’s force is actually larger', 'The wagon has no mass', 'Friction disappears when pulling']],
+      ['calc', r`Forces of $300\ \text{N}$ north and $400\ \text{N}$ east act on a $250\ \text{kg}$ boat. What is the magnitude of its acceleration?`, r`$2\ \text{m/s}^2$`, [r`$2.8\ \text{m/s}^2$`, r`$0.4\ \text{m/s}^2$`, r`$1.2\ \text{m/s}^2$`], r`$F_{net} = \sqrt{300^2 + 400^2} = 500\ \text{N}$, $a = \dfrac{500}{250} = 2\ \text{m/s}^2$`],
+      ['mc', 'If the net force on an object doubles while its mass stays the same, its acceleration:', 'doubles', ['halves', 'stays the same', 'becomes four times larger']],
+      ['mc', 'When a person takes a step, what are the action and reaction forces?', 'The foot pushes the ground backward; the ground pushes the foot forward', ['The foot pushes the ground down; gravity pulls the person down', 'The person pushes forward; air pushes back', 'There is no reaction force when walking']],
     ],
   },
-  power: {
+
+  /* ───────────── Section 3-4 Everyday Forces (to page 116) ───────────── */
+  everyday: {
     easy: [
-      ['short', 'Define power.', 'The rate of doing work (or transferring energy): $P = W/t$'],
-      ['mc', 'What is the SI unit of power?', 'watt (W)', ['joule (J)', 'watt (W)', 'newton (N)', 'pascal (Pa)']],
-      ['tf', 'True or false: $1\\ \\text{W} = 1\\ \\text{J/s}$.', 'True', TF],
-      ['mc', 'Which equation correctly gives power?', '$P = \\dfrac{W}{t}$', ['$P = Wt$', '$P = \\dfrac{W}{t}$', '$P = \\dfrac{t}{W}$', '$P = Fd$']],
+      ['mc', 'Weight is:', 'the force of gravity acting on an object', ['the amount of matter in an object', 'the force from a surface', 'the tendency to keep moving']],
+      ['mc', 'Weight is measured in:', 'newtons (N)', ['kilograms (kg)', 'metres (m)', 'joules (J)']],
+      ['tf', 'True or false: Mass changes with location, but weight does not.', 'False', [], 'It is the other way round: weight changes with location; mass does not.'],
+      ['mc', 'The normal force acts:', 'perpendicular to the surface of contact', ['parallel to the surface', 'always straight upward', 'in the direction of motion']],
+      ['mc', 'The force of friction is always directed:', 'opposite to the motion, parallel to the surface', ['in the direction of motion', 'perpendicular to the surface', 'straight upward']],
+      ['mc', 'What is the main cause of friction?', 'Tiny bumps and roughness on the surfaces in contact', ['Air pressure on the object', 'The object’s speed', 'Magnetism between surfaces']],
     ],
     moderate: [
-      ['calc', 'A machine does $1200\\ \\text{J}$ of work in $4\\ \\text{s}$. What is its power?', '$300\\ \\text{W}$'],
-      ['calc', 'How much energy does a $60\\ \\text{W}$ lamp transfer in $2$ minutes?', '$7200\\ \\text{J}$', undefined, '$E = Pt = 60 \\times 120 = 7200\\ \\text{J}$'],
-      ['calc', 'Express $2.5\\ \\text{kW}$ in watts.', '$2500\\ \\text{W}$'],
-      ['mc', 'Two students climb the same stairs. Student A takes 10 s, student B takes 20 s; they have equal mass. Which is true?', 'A develops twice the power of B', ['B develops more power', 'A develops twice the power of B', 'They develop equal power', 'A does twice the work of B']],
+      ['calc', r`What is the weight of a $10\ \text{kg}$ object on Earth? ($g = 9.81\ \text{m/s}^2$)`, r`$98.1\ \text{N}$`, [r`$10\ \text{N}$`, r`$0.98\ \text{N}$`, r`$981\ \text{N}$`], r`$F_g = mg = 10 \times 9.81 = 98.1\ \text{N}$`],
+      ['mc', 'Compared with Earth, an object’s weight on the Moon is:', 'about one-sixth as much', ['the same', 'six times as much', 'zero']],
+      ['mc', 'Where is an object’s weight greater?', 'At the poles', ['At the equator', 'It is the same everywhere on Earth', 'On the Moon']],
+      ['mc', r`Which is usually greater: the coefficient of static friction $\mu_s$ or of kinetic friction $\mu_k$?`, r`$\mu_s$`, [r`$\mu_k$`, 'They are always equal', 'It depends only on the mass']],
+      ['mc', 'You push a heavy box but it does not move. What does the friction force do?', 'Static friction is equal and opposite to your push', ['Kinetic friction is larger than your push', 'There is no friction because the box is still', 'Friction pushes in the same direction as you']],
+      ['calc', r`The normal force on a sliding box is $100\ \text{N}$ and $\mu_k = 0.2$. What is the kinetic friction?`, r`$20\ \text{N}$`, [r`$500\ \text{N}$`, r`$0.002\ \text{N}$`, r`$100.2\ \text{N}$`], r`$F_k = \mu_k F_N = 0.2 \times 100 = 20\ \text{N}$`],
+      ['mc', 'The force needed to keep an object moving horizontally at constant speed equals:', r`the kinetic friction $F_k$`, [r`the maximum static friction $F_{s,max}$`, 'the object’s weight', 'zero']],
     ],
     hard: [
-      ['calc', 'A $60\\ \\text{kg}$ student runs up stairs of vertical height $4\\ \\text{m}$ in $6\\ \\text{s}$. Find the power developed. ($g = 10\\ \\text{N/kg}$)', '$400\\ \\text{W}$', undefined, '$P = mgh/t = 60\\times10\\times4/6 = 400\\ \\text{W}$'],
-      ['calc', 'A car engine provides a driving force of $2000\\ \\text{N}$ while the car moves at a constant $25\\ \\text{m/s}$. What power is the engine delivering?', '$50\\ \\text{kW}$', undefined, '$P = Fv = 2000 \\times 25 = 50\\,000\\ \\text{W}$'],
-      ['calc', 'A $500\\ \\text{W}$ motor with $80\\%$ efficiency lifts loads. How much useful energy does it deliver in $1$ minute?', '$24\\,000\\ \\text{J}$', undefined, 'Useful power $= 400\\ \\text{W}$; $E = 400 \\times 60 = 24\\,000\\ \\text{J}$'],
-      ['calc', 'A crane lifts a $200\\ \\text{kg}$ beam at a constant speed of $0.5\\ \\text{m/s}$. Find the useful power output. ($g = 10\\ \\text{N/kg}$)', '$1000\\ \\text{W}$', undefined, '$P = Fv = mg v = 2000 \\times 0.5 = 1000\\ \\text{W}$'],
-    ],
-  },
-  momentum: {
-    easy: [
-      ['mc', 'Momentum is defined as:', 'mass × velocity', ['mass × acceleration', 'mass × velocity', 'force × time²', 'mass ÷ velocity']],
-      ['short', 'Give the SI unit of momentum.', '$\\text{kg}\\,\\text{m/s}$ (or N·s)'],
-      ['tf', 'True or false: Momentum is a vector quantity.', 'True', TF],
-      ['tf', 'True or false: In a collision with no external forces, total momentum is conserved.', 'True', TF],
-    ],
-    moderate: [
-      ['calc', 'Find the momentum of a $1500\\ \\text{kg}$ car moving at $20\\ \\text{m/s}$.', '$30\\,000\\ \\text{kg m/s}$'],
-      ['calc', 'A force of $50\\ \\text{N}$ acts on a ball for $0.2\\ \\text{s}$. What impulse (change in momentum) does it receive?', '$10\\ \\text{N s}$', undefined, 'Impulse $= F\\Delta t = 50 \\times 0.2 = 10\\ \\text{N s}$'],
-      ['mc', 'Why do cars have crumple zones?', 'They increase collision time, reducing force', ['They increase the momentum change', 'They increase collision time, reducing force', 'They make the car heavier', 'They reduce the car\'s mass']],
-      ['calc', 'A $0.1\\ \\text{kg}$ ball moving at $5\\ \\text{m/s}$ is caught and stopped. What is the magnitude of its change in momentum?', '$0.5\\ \\text{kg m/s}$'],
-    ],
-    hard: [
-      ['calc', 'A $2\\ \\text{kg}$ trolley moving at $3\\ \\text{m/s}$ collides with a stationary $1\\ \\text{kg}$ trolley and they stick together. Find their common velocity.', '$2\\ \\text{m/s}$', undefined, '$2 \\times 3 = (2+1)v \\Rightarrow v = 2\\ \\text{m/s}$'],
-      ['calc', 'A $50\\ \\text{kg}$ skater at rest pushes a $70\\ \\text{kg}$ skater, who moves off at $2\\ \\text{m/s}$. Find the velocity of the first skater.', '$2.8\\ \\text{m/s}$ in the opposite direction', undefined, '$0 = 70(2) + 50v \\Rightarrow v = -2.8\\ \\text{m/s}$'],
-      ['calc', 'A $0.15\\ \\text{kg}$ ball hits a wall at $10\\ \\text{m/s}$ and rebounds at $8\\ \\text{m/s}$. Contact lasts $0.03\\ \\text{s}$. Find the average force on the ball.', '$90\\ \\text{N}$', undefined, '$\\Delta p = 0.15(8 - (-10)) = 2.7\\ \\text{kg m/s}$; $F = 2.7/0.03 = 90\\ \\text{N}$'],
-      ['calc', 'A $4\\ \\text{kg}$ gun fires a $0.02\\ \\text{kg}$ bullet at $400\\ \\text{m/s}$. Find the recoil speed of the gun.', '$2\\ \\text{m/s}$', undefined, '$0.02 \\times 400 = 4v \\Rightarrow v = 2\\ \\text{m/s}$'],
-    ],
-  },
-  pressure: {
-    easy: [
-      ['mc', 'What is the SI unit of pressure?', 'pascal (Pa)', ['newton (N)', 'pascal (Pa)', 'joule (J)', 'watt (W)']],
-      ['short', 'Define pressure.', 'Force per unit area: $P = F/A$'],
-      ['tf', 'True or false: Pressure in a liquid increases with depth.', 'True', TF],
-      ['mc', 'Why do sharp knives cut more easily than blunt ones?', 'Smaller area gives greater pressure', ['They have more force', 'Smaller area gives greater pressure', 'Larger area gives greater pressure', 'They are heavier']],
-    ],
-    moderate: [
-      ['calc', 'A force of $200\\ \\text{N}$ acts on an area of $0.5\\ \\text{m}^2$. Find the pressure.', '$400\\ \\text{Pa}$'],
-      ['calc', 'Complete: liquid pressure $P = \\;?$ (in terms of density, $g$ and depth $h$)', '$P = \\rho g h$'],
-      ['mc', 'Why do camels have wide, flat feet?', 'To reduce the pressure on the sand', ['To increase pressure on the sand', 'To reduce the pressure on the sand', 'To reduce their weight', 'To increase friction only']],
-      ['calc', 'A box weighing $600\\ \\text{N}$ exerts a pressure of $1200\\ \\text{Pa}$ on the floor. What is its base area?', '$0.5\\ \\text{m}^2$'],
-    ],
-    hard: [
-      ['calc', 'Find the water pressure (excluding atmospheric pressure) at a depth of $15\\ \\text{m}$. Take $\\rho = 1000\\ \\text{kg/m}^3$ and $g = 10\\ \\text{N/kg}$.', '$1.5 \\times 10^{5}\\ \\text{Pa}$', undefined, '$P = \\rho g h = 1000 \\times 10 \\times 15 = 150\\,000\\ \\text{Pa}$'],
-      ['calc', 'In a hydraulic press, a $50\\ \\text{N}$ force acts on a piston of area $0.01\\ \\text{m}^2$. What force is produced on a piston of area $0.5\\ \\text{m}^2$?', '$2500\\ \\text{N}$', undefined, 'Pressure is transmitted: $50/0.01 = F/0.5 \\Rightarrow F = 2500\\ \\text{N}$'],
-      ['calc', 'A $60\\ \\text{kg}$ woman stands on one heel of area $1\\ \\text{cm}^2$. Find the pressure on the floor. ($g = 10\\ \\text{N/kg}$)', '$6 \\times 10^{6}\\ \\text{Pa}$', undefined, '$P = 600/(1\\times10^{-4}) = 6\\times10^{6}\\ \\text{Pa}$'],
-      ['calc', 'A diver goes from $5\\ \\text{m}$ to $25\\ \\text{m}$ deep in sea water ($\\rho = 1030\\ \\text{kg/m}^3$, $g = 10\\ \\text{N/kg}$). By how much does the water pressure on them increase?', '$2.06 \\times 10^{5}\\ \\text{Pa}$', undefined, '$\\Delta P = \\rho g \\Delta h = 1030 \\times 10 \\times 20 = 206\\,000\\ \\text{Pa}$'],
-    ],
-  },
-  density: {
-    easy: [
-      ['short', 'Define density.', 'Mass per unit volume: $\\rho = m/V$'],
-      ['mc', 'What is the SI unit of density?', '$\\text{kg/m}^3$', ['$\\text{kg/m}^2$', '$\\text{kg/m}^3$', '$\\text{g/m}$', '$\\text{N/m}^3$']],
-      ['tf', 'True or false: An object less dense than water will float in water.', 'True', TF],
-      ['mc', 'If a block is cut in half, its density:', 'Stays the same', ['Halves', 'Doubles', 'Stays the same', 'Becomes zero']],
-    ],
-    moderate: [
-      ['calc', 'A block has a mass of $600\\ \\text{g}$ and a volume of $200\\ \\text{cm}^3$. Find its density.', '$3\\ \\text{g/cm}^3$'],
-      ['calc', 'What is the mass of $2\\ \\text{m}^3$ of water? ($\\rho = 1000\\ \\text{kg/m}^3$)', '$2000\\ \\text{kg}$'],
-      ['mc', 'Which method is best for finding the volume of an irregularly shaped stone?', 'Displacement of water in a measuring cylinder', ['Measuring with a ruler', 'Displacement of water in a measuring cylinder', 'Weighing it on a balance', 'Using a thermometer']],
-      ['calc', 'A stone is lowered into a measuring cylinder and the water level rises from $50\\ \\text{cm}^3$ to $80\\ \\text{cm}^3$. The stone\'s mass is $75\\ \\text{g}$. Find its density.', '$2.5\\ \\text{g/cm}^3$'],
-    ],
-    hard: [
-      ['calc', 'A metal cube of side $3\\ \\text{cm}$ has a mass of $243\\ \\text{g}$. Find its density in $\\text{kg/m}^3$.', '$9000\\ \\text{kg/m}^3$', undefined, '$V = 27\\ \\text{cm}^3$; $\\rho = 243/27 = 9\\ \\text{g/cm}^3 = 9000\\ \\text{kg/m}^3$'],
-      ['calc', 'Gold has density $19\\,300\\ \\text{kg/m}^3$. A "gold" crown has mass $0.965\\ \\text{kg}$ and volume $8.0 \\times 10^{-5}\\ \\text{m}^3$. Is it pure gold? Show why.', 'No — its density is about $12\\,000\\ \\text{kg/m}^3$, much less than $19\\,300\\ \\text{kg/m}^3$', undefined, '$\\rho = 0.965 / 8.0\\times10^{-5} \\approx 12\\,060\\ \\text{kg/m}^3$'],
-      ['calc', 'Equal volumes ($100\\ \\text{cm}^3$ each) of a liquid of density $0.8\\ \\text{g/cm}^3$ and water ($1.0\\ \\text{g/cm}^3$) are mixed. Find the density of the mixture (assume volumes add).', '$0.9\\ \\text{g/cm}^3$', undefined, '$m = 80 + 100 = 180\\ \\text{g}$; $V = 200\\ \\text{cm}^3$; $\\rho = 0.9\\ \\text{g/cm}^3$'],
-      ['calc', 'An empty bottle has a mass of $200\\ \\text{g}$. Filled with water it is $700\\ \\text{g}$; filled with oil it is $600\\ \\text{g}$. Find the density of the oil.', '$0.8\\ \\text{g/cm}^3$', undefined, 'Volume $= 500\\ \\text{cm}^3$ (from water); oil mass $= 400\\ \\text{g}$; $\\rho = 400/500 = 0.8\\ \\text{g/cm}^3$'],
+      ['calc', r`A crate needs a $75\ \text{N}$ horizontal force to start moving. The normal force is $250\ \text{N}$. What is $\mu_s$?`, r`$0.3$`, [r`$3.3$`, r`$0.75$`, r`$175$`], r`$\mu_s = \dfrac{F_{s,max}}{F_N} = \dfrac{75}{250} = 0.3$`],
+      ['mc', 'If the normal force on a box doubles (same surfaces), the maximum static friction:', 'doubles', ['halves', 'stays the same', 'becomes zero'], r`$F_{s,max} = \mu_s F_N$, so friction is directly proportional to the normal force.`],
+      ['mc', 'A television rests on a table. How does the normal force compare with its weight?', 'Equal in magnitude, opposite in direction', ['Greater than the weight', 'Smaller than the weight', 'In the same direction as the weight']],
+      ['mc', 'Why is it harder to start pushing a heavy box than to keep it moving?', 'The maximum static friction is greater than the kinetic friction', ['The box gets lighter once it moves', 'Kinetic friction is greater than static friction', 'The normal force disappears when moving']],
+      ['calc', r`A $2\ \text{kg}$ box rests on a horizontal floor. What is the normal force on it? ($g = 9.81\ \text{m/s}^2$)`, r`$19.6\ \text{N}$`, [r`$2\ \text{N}$`, r`$9.81\ \text{N}$`, r`$0.2\ \text{N}$`], r`On a horizontal floor $F_N = F_g = mg = 2 \times 9.81 \approx 19.6\ \text{N}$`],
     ],
   },
 };
 
 export const BUILT_IN_QUESTIONS: Question[] = Object.entries(BANK).flatMap(([cat, byDiff]) =>
   (Object.entries(byDiff) as [Difficulty, Row[]][]).flatMap(([difficulty, rows]) =>
-    rows.map(([type, text, answer, options, explanation], i) => {
-      const id = `${cat}-${difficulty[0]}${i + 1}`;
-      return {
-        id,
-        category: cat as CategoryId,
-        difficulty,
-        type,
-        text,
-        answer,
-        // every question is multiple choice so answers can be marked automatically
-        options: options ?? [answer, ...(DISTRACTORS[id] ?? [])],
-        explanation,
-      };
-    }),
+    rows.map(([type, text, answer, wrong, explanation], i) => ({
+      id: `${cat}-${difficulty[0]}${i + 1}`,
+      category: cat as CategoryId,
+      difficulty,
+      type,
+      text,
+      answer,
+      options: type === 'tf' ? ['True', 'False'] : [answer, ...(wrong ?? [])],
+      explanation,
+    })),
   ),
 );
