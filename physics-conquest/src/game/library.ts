@@ -36,7 +36,7 @@ function commit(next: LibraryData, broadcast = true) {
   try {
     localStorage.setItem(KEY, JSON.stringify(data));
   } catch {
-    alert('Could not save — browser storage is full. Try using smaller images.');
+    console.warn('Could not save — browser storage is full. Try using smaller images.');
   }
   if (broadcast) channel?.postMessage('changed');
   listeners.forEach((l) => l());

@@ -3,9 +3,10 @@ import type { Difficulty, GameState } from '../types';
 import { CATEGORY_NAME, DIFFICULTY_INFO, TEAM_COLORS } from '../data/categories';
 import { dispatch, undo, useCanUndo } from '../game/store';
 import { getQuestion } from '../game/library';
-import { exportResults } from '../game/io';
+import { copyText, exportResults, resultsCSV } from '../game/io';
 import { WORLD } from '../game/mapgen';
 import { RichText } from './RichText';
+import { askConfirm } from './ConfirmHost';
 import { fmt, remaining } from '../game/timer';
 import { useNow } from '../hooks/useNow';
 
@@ -94,12 +95,12 @@ export function TeacherControls({ s, consoleMode, onEditor, onClose, onFullscree
             <B disabled={!canUndo} onClick={undo} title="Ctrl+Z">↶ Undo last action</B>
             {s.phase === 'playing' && <B onClick={() => dispatch({ type: 'SKIP_TURN', sid })}>⏭ Skip / end turn</B>}
             {s.phase === 'playing' && st.kind === 'select' && <B onClick={() => dispatch({ type: 'TRIGGER_SHOWDOWN' })}>✦ Showdown now</B>}
-            {s.phase === 'playing' && <B onClick={() => confirm('Start the FINAL showdown now?') && dispatch({ type: 'START_FINAL' })}>⚡ Start final showdown</B>}
-            {live && <B tone="bad" onClick={() => confirm('End the competition now and show results?') && dispatch({ type: 'END_GAME' })}>■ End competition</B>}
+            {s.phase === 'playing' && <B onClick={() => void askConfirm('Start the FINAL showdown now?', { ok: 'Start final' }).then((ok) => ok && dispatch({ type: 'START_FINAL' }))}>⚡ Start final showdown</B>}
+            {live && <B tone="bad" onClick={() => void askConfirm('End the competition now and show results?', { ok: 'End competition', danger: true }).then((ok) => ok && dispatch({ type: 'END_GAME' }))}>■ End competition</B>}
             <B onClick={() => dispatch({ type: 'TOGGLE_SOUND' })}>{s.settings.sound ? '🔊 Sound on' : '🔇 Sound off'}</B>
             {onFullscreen && <B onClick={onFullscreen}>⛶ Full screen</B>}
             {!consoleMode && <B onClick={() => window.open(`${location.pathname}#teacher`, 'pc-teacher', 'width=560,height=900')}>⧉ Open teacher console window</B>}
-            <B tone="bad" onClick={() => confirm('Reset the whole game? All progress will be lost.') && dispatch({ type: 'RESET' })}>⟲ Reset game</B>
+            <B tone="bad" onClick={() => void askConfirm('Reset the whole game? All progress will be lost.', { ok: 'Reset', danger: true }).then((ok) => ok && dispatch({ type: 'RESET' }))}>⟲ Reset game</B>
           </div>
         </Section>
 
@@ -223,6 +224,7 @@ export function TeacherControls({ s, consoleMode, onEditor, onClose, onFullscree
             <B tone="primary" onClick={onEditor}>✎ Question editor / import</B>
             <B onClick={() => exportResults(s, 'csv')}>⇩ Results CSV</B>
             <B onClick={() => exportResults(s, 'json')}>⇩ Results JSON</B>
+            <B onClick={() => void copyText(resultsCSV(s))}>⧉ Copy results</B>
           </div>
         </Section>
 

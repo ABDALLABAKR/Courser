@@ -8,8 +8,8 @@ import { dispatch } from '../game/store';
 
 export function Logo({ size = 1 }: { size?: number }) {
   return (
-    <div className="flex items-center gap-4" style={{ transform: `scale(${size})`, transformOrigin: 'left center' }}>
-      <svg width="62" height="62" viewBox="-32 -32 64 64" className="shrink-0">
+    <div className="flex items-center gap-4 compact:gap-2 compact:![transform:none]" style={{ transform: `scale(${size})`, transformOrigin: 'left center' }}>
+      <svg width="62" height="62" viewBox="-32 -32 64 64" className="shrink-0 compact:h-9 compact:w-9">
         <circle r="6" fill="#7dd3fc" />
         <g fill="none" strokeWidth="2.6">
           <ellipse rx="28" ry="10" stroke="#f87171" />
@@ -19,8 +19,8 @@ export function Logo({ size = 1 }: { size?: number }) {
         <circle r="3.5" cx="28" cy="0" fill="#4ade80" />
       </svg>
       <div className="leading-none">
-        <div className="font-display text-[40px] font-bold tracking-[0.12em] title-gradient">PHYSICS CONQUEST</div>
-        <div className="mt-1 font-display text-[17px] font-semibold tracking-[0.42em] text-sky-200/60">THE BATTLE OF KNOWLEDGE</div>
+        <div className="font-display text-[40px] font-bold tracking-[0.12em] title-gradient compact:text-[22px]">PHYSICS CONQUEST</div>
+        <div className="mt-1 font-display text-[17px] font-semibold tracking-[0.42em] text-sky-200/60 compact:text-[9px] compact:tracking-[0.3em]">THE BATTLE OF KNOWLEDGE</div>
       </div>
     </div>
   );

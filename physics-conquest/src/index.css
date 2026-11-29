@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Phone layout: every `compact:` utility applies inside the .compact root. */
+@custom-variant compact (&:where(.compact, .compact *));
+
 @theme {
   --font-display: "Rajdhani", "Segoe UI", sans-serif;
   --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
@@ -14,6 +17,8 @@
 }
 
 html, body, #root { height: 100%; }
+:root { color-scheme: dark; }
+.compact .kbd { display: none; }
 body {
   margin: 0;
   background: #040816;

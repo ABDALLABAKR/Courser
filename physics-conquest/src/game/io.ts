@@ -150,6 +150,31 @@ export function resultsRows(s: GameState) {
   });
 }
 
+export function resultsCSV(s: GameState): string {
+  const rows = resultsRows(s);
+  return toCSV([
+    ['Rank', 'Team', 'Territories', 'Correct', 'Attempted', 'Accuracy %', 'Hard correct', 'Energy'],
+    ...rows.map((r) => [r.rank, r.team, r.territories, r.correct, r.attempted, r.accuracy, r.hardCorrect, r.energy]),
+  ]);
+}
+
+/** Copies text to the clipboard (works where file downloads are blocked). */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { /* ignore */ }
+    ta.remove();
+    return ok;
+  }
+}
+
 export function exportResults(s: GameState, format: 'csv' | 'json') {
   const rows = resultsRows(s);
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');

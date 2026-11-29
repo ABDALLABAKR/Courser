@@ -5,6 +5,7 @@ import { deleteQuestion, exportLibrary, importQuestions, newId, restoreBuiltIns,
 import { CSV_TEMPLATE, download, importFromText } from '../game/io';
 import { RichText } from './RichText';
 import { getState } from '../game/store';
+import { askConfirm } from './ConfirmHost';
 
 const TYPES: { id: QuestionType; label: string }[] = [
   { id: 'mc', label: 'Multiple choice' },
@@ -75,7 +76,7 @@ export function QuestionEditor({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur" onKeyDown={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur max-md:p-0" onKeyDown={(e) => e.stopPropagation()}>
       <div className="flex h-full max-h-[940px] w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#081028] text-slate-100 shadow-2xl">
         {/* header */}
         <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-5 py-3">
@@ -87,15 +88,15 @@ export function QuestionEditor({ onClose }: { onClose: () => void }) {
           <HB onClick={() => fileRef.current?.click()}>⇧ Import CSV / JSON</HB>
           <HB onClick={() => download('physics-conquest-template.csv', CSV_TEMPLATE, 'text/csv')}>CSV template</HB>
           <HB onClick={() => download('physics-conquest-questions.json', JSON.stringify(exportLibrary(), null, 2), 'application/json')}>⇩ Export JSON</HB>
-          <HB onClick={() => confirm('Restore all built-in questions to their original text (custom questions are kept)?') && restoreBuiltIns()}>Restore built-ins</HB>
+          <HB onClick={() => void askConfirm('Restore all built-in questions to their original text (custom questions are kept)?', { ok: 'Restore' }).then((ok) => ok && restoreBuiltIns())}>Restore built-ins</HB>
           <button onClick={() => { setDraft(blank()); setMsg(null); }} className="btn rounded-lg bg-sky-500 px-4 py-2 text-[14px] text-white">＋ New question</button>
           <button onClick={onClose} className="btn ml-2 h-9 w-9 rounded-lg bg-white/10" aria-label="Close editor">✕</button>
         </div>
         {msg && <div className={`px-5 py-2 text-[14px] ${msg.tone === 'good' ? 'bg-emerald-500/15 text-emerald-200' : 'bg-rose-500/15 text-rose-200'}`}>{msg.text}</div>}
 
-        <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 max-md:flex-col">
           {/* list */}
-          <div className="flex w-[42%] min-w-[360px] flex-col border-r border-white/10">
+          <div className="flex w-[42%] min-w-[360px] flex-col border-r border-white/10 max-md:max-h-[38%] max-md:w-full max-md:min-w-0 max-md:border-b max-md:border-r-0">
             <div className="flex flex-wrap gap-2 p-3">
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search…" className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/30 px-3 py-1.5 text-[14px] outline-none focus:border-sky-400" />
               <select value={cat} onChange={(e) => setCat(e.target.value as CategoryId | 'all')} className="rounded-lg border border-white/15 bg-[#0b1330] px-2 py-1.5 text-[13px]">
@@ -174,7 +175,7 @@ export function QuestionEditor({ onClose }: { onClose: () => void }) {
                             options[i] = e.target.value;
                             upd({ options, answer: wasAnswer ? e.target.value : draft.answer });
                           }} className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/30 px-3 py-1.5 text-[14px] outline-none focus:border-sky-400" />
-                          <span className="w-[200px] truncate text-[14px]"><RichText text={o} /></span>
+                          <span className="w-[200px] truncate text-[14px] max-md:hidden"><RichText text={o} /></span>
                           <button onClick={() => upd({ options: (draft.options ?? []).filter((_, j) => j !== i) })} className="btn h-8 w-8 rounded bg-white/10 text-[13px]" aria-label="Remove option">✕</button>
                         </div>
                       ))}
@@ -212,7 +213,7 @@ export function QuestionEditor({ onClose }: { onClose: () => void }) {
                 <div className="flex items-center gap-2 border-t border-white/10 pt-4">
                   <button onClick={save} className="btn rounded-lg bg-emerald-500 px-6 py-2 text-[15px] font-semibold text-white">{isNew ? 'Create question' : 'Save changes'}</button>
                   {!isNew && <button onClick={() => { setDraft({ ...draft, id: newId(), custom: true }); setMsg({ text: 'Duplicated — edit and save as a new question.', tone: 'good' }); }} className="btn rounded-lg bg-white/10 px-4 py-2 text-[14px]">Duplicate</button>}
-                  {!isNew && <button onClick={() => { if (confirm('Delete this question?')) { deleteQuestion(draft.id); setDraft(null); setMsg({ text: 'Question deleted.', tone: 'good' }); } }} className="btn ml-auto rounded-lg bg-rose-500/80 px-4 py-2 text-[14px] text-white">Delete</button>}
+                  {!isNew && <button onClick={() => void askConfirm('Delete this question?', { ok: 'Delete', danger: true }).then((ok) => { if (ok) { deleteQuestion(draft.id); setDraft(null); setMsg({ text: 'Question deleted.', tone: 'good' }); } })} className="btn ml-auto rounded-lg bg-rose-500/80 px-4 py-2 text-[14px] text-white">Delete</button>}
                 </div>
               </div>
             )}

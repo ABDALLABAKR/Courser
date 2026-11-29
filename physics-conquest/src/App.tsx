@@ -5,13 +5,32 @@ import { play, unlockAudio } from './game/sound';
 import { remaining } from './game/timer';
 import { ScaledStage } from './components/ScaledStage';
 import { InstructionsScreen, SetupScreen } from './components/SetupScreen';
-import { GameScreen, OwnerPopover } from './components/GameScreen';
+import { GameScreen, MobileGameScreen, OwnerPopover } from './components/GameScreen';
+import { ConfirmHost } from './components/ConfirmHost';
 import { VictoryScreen } from './components/VictoryScreen';
 import { SHORTCUTS, TeacherControls } from './components/TeacherPanel';
 import { QuestionEditor } from './components/QuestionEditor';
 import type { GameState } from './types';
 
 const isTeacherRoute = () => location.hash.replace('#', '').startsWith('teacher');
+
+/** Phones (and narrow tablets) get a scrolling single-column layout instead of the 1920×1080 board. */
+function detectCompact() {
+  const h = location.hash.replace('#', '');
+  if (h === 'phone') return true;
+  if (h === 'board') return false;
+  return window.innerWidth < 900 || window.innerHeight < 500;
+}
+function useCompact() {
+  const [c, setC] = useState(detectCompact);
+  useEffect(() => {
+    const f = () => setC(detectCompact());
+    window.addEventListener('resize', f);
+    window.addEventListener('hashchange', f);
+    return () => { window.removeEventListener('resize', f); window.removeEventListener('hashchange', f); };
+  }, []);
+  return c;
+}
 
 export default function App() {
   const [teacher, setTeacher] = useState(isTeacherRoute);
@@ -21,7 +40,12 @@ export default function App() {
     return () => window.removeEventListener('hashchange', f);
   }, []);
   useClockWatch();
-  return teacher ? <TeacherConsole /> : <Display />;
+  return (
+    <>
+      {teacher ? <TeacherConsole /> : <Display />}
+      <ConfirmHost />
+    </>
+  );
 }
 
 function toggleFullscreen() {
@@ -64,6 +88,7 @@ function Display() {
   const [editor, setEditor] = useState(false);
   const [help, setHelp] = useState(false);
   const [ownerFor, setOwnerFor] = useState<number | null>(null);
+  const compact = useCompact();
   useSoundFx(s);
   useHotkeys({ setPanel, setEditor, setHelp, editor, help, ownerFor, setOwnerFor });
 
@@ -76,28 +101,41 @@ function Display() {
     return () => { window.removeEventListener('pointerdown', u); window.removeEventListener('click', blur); };
   }, []);
 
+  const screens = (
+    <AnimatePresence mode="wait">
+      <motion.div key={s.phase === 'final' ? 'playing' : s.phase} className={compact ? 'relative min-h-full' : 'absolute inset-0'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}>
+        {s.phase === 'setup' && <SetupScreen s={s} onEditor={() => setEditor(true)} />}
+        {s.phase === 'instructions' && <InstructionsScreen s={s} />}
+        {(s.phase === 'playing' || s.phase === 'final') && (compact
+          ? <MobileGameScreen s={s} onTeacher={() => setPanel((v) => !v)} onMapEdit={setOwnerFor} />
+          : <GameScreen s={s} onTeacher={() => setPanel((v) => !v)} onMapEdit={setOwnerFor} onFullscreen={toggleFullscreen} />)}
+        {s.phase === 'results' && <VictoryScreen s={s} />}
+      </motion.div>
+    </AnimatePresence>
+  );
+
   return (
     <>
-      <ScaledStage>
-        <AnimatePresence mode="wait">
-          <motion.div key={s.phase === 'final' ? 'playing' : s.phase} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}>
-            {s.phase === 'setup' && <SetupScreen s={s} onEditor={() => setEditor(true)} />}
-            {s.phase === 'instructions' && <InstructionsScreen s={s} />}
-            {(s.phase === 'playing' || s.phase === 'final') && <GameScreen s={s} onTeacher={() => setPanel((v) => !v)} onMapEdit={setOwnerFor} onFullscreen={toggleFullscreen} />}
-            {s.phase === 'results' && <VictoryScreen s={s} />}
-          </motion.div>
-        </AnimatePresence>
-        {ownerFor != null && <OwnerPopover id={ownerFor} onClose={() => setOwnerFor(null)} />}
-      </ScaledStage>
+      {compact ? (
+        <div className="compact fixed inset-0 overflow-y-auto overflow-x-hidden bg-[#050a1c]">
+          {screens}
+          {ownerFor != null && <OwnerPopover id={ownerFor} onClose={() => setOwnerFor(null)} />}
+        </div>
+      ) : (
+        <ScaledStage>
+          {screens}
+          {ownerFor != null && <OwnerPopover id={ownerFor} onClose={() => setOwnerFor(null)} />}
+        </ScaledStage>
+      )}
 
       {/* floating corner controls (always reachable) */}
       {s.phase !== 'playing' && s.phase !== 'final' && (
-        <div className="fixed right-3 top-3 z-[60] flex gap-2">
+        <div className="fixed right-[max(12px,env(safe-area-inset-right,0px))] top-[max(12px,env(safe-area-inset-top,0px))] z-[60] flex gap-2">
           <CornerBtn label="Teacher panel (T)" onClick={() => setPanel((v) => !v)}>☰</CornerBtn>
         </div>
       )}
-      {s.phase !== 'playing' && s.phase !== 'final' && (
-        <div className="fixed bottom-3 right-3 z-[60] flex gap-2 opacity-60 hover:opacity-100">
+      {!compact && s.phase !== 'playing' && s.phase !== 'final' && (
+        <div className="fixed bottom-[max(12px,env(safe-area-inset-bottom,0px))] right-[max(12px,env(safe-area-inset-right,0px))] z-[60] flex gap-2 opacity-60 hover:opacity-100">
           <CornerBtn label="Sound (M)" onClick={() => dispatch({ type: 'TOGGLE_SOUND' })}>{s.settings.sound ? '🔊' : '🔇'}</CornerBtn>
           <CornerBtn label="Full screen (F)" onClick={toggleFullscreen}>⛶</CornerBtn>
           <CornerBtn label="Shortcuts (?)" onClick={() => setHelp(true)}>?</CornerBtn>
@@ -112,7 +150,7 @@ function Display() {
             animate={{ x: 0 }}
             exit={{ x: 480 }}
             transition={{ type: 'spring', stiffness: 260, damping: 30 }}
-            className="fixed bottom-0 right-0 top-0 z-[80] w-[440px] max-w-full border-l border-white/15 bg-[#070d22]/97 shadow-2xl backdrop-blur"
+            className="fixed bottom-0 right-0 top-0 z-[80] w-[440px] max-w-full border-l border-white/15 bg-[#070d22]/97 pb-[env(safe-area-inset-bottom,0px)] pt-[env(safe-area-inset-top,0px)] shadow-2xl backdrop-blur"
           >
             <TeacherControls s={s} onEditor={() => setEditor(true)} onClose={() => setPanel(false)} onFullscreen={toggleFullscreen} />
           </motion.aside>
