@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><body style="margin:0;background:#eef"><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/examples/jsm/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';import {HandRig} from '/src/hand/HandRig.js';
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(1200,800);document.body.appendChild(r.domElement);r.toneMapping=THREE.ACESFilmicToneMapping;
+const s=new THREE.Scene();s.background=new THREE.Color('#eef1f7');s.add(new THREE.HemisphereLight(0xffffff,0x8899aa,1.4));const d=new THREE.DirectionalLight(0xffffff,2.2);d.position.set(3,5,6);s.add(d);
+const c=new THREE.PerspectiveCamera(35,1.5,0.01,100);
+const h=new HandRig();window.__h=h;await h.load('/public/models/right-hand.glb');s.add(h.group);h.scaler.scale.setScalar(11);
+const arr=(dir,col)=>{const a=new THREE.ArrowHelper(new THREE.Vector3(...dir).normalize(),new THREE.Vector3(),2.6,col,0.3,0.15);s.add(a);return a};
+window.three=(I,B,theta)=>{const res=h.threeFinger(theta);h.applyPose(res.pose);const q=HandRig.align(res.dirs.thumb,res.dirs.index,new THREE.Vector3(...I),new THREE.Vector3(...B));h.group.quaternion.copy(q);
+ const a=res.anchor.clone().multiplyScalar(11).applyQuaternion(q);h.group.position.copy(a.negate());
+ arr(I,0xdc2626);arr(B,0x2563eb);const F=new THREE.Vector3(...I).cross(new THREE.Vector3(...B));arr(F.toArray(),0x16a34a);
+ const md=res.dirs.middle.clone().applyQuaternion(q);return {ach:res.achieved, midDotF:md.dot(F.normalize()), thumbDotI:res.dirs.thumb.clone().applyQuaternion(q).dot(new THREE.Vector3(...I).normalize())}};
+window.grip=(axis)=>{const g=h.grip();h.applyPose(g.pose);const A=new THREE.Vector3(...axis).normalize();const U=new THREE.Vector3(0,0,1).projectOnPlane(A).normalize();
+ const q=HandRig.align(g.axis,g.wristDir,A,U);h.group.quaternion.copy(q);h.group.position.copy(g.center.clone().multiplyScalar(11).applyQuaternion(q).negate());
+ const cyl=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,6,24),new THREE.MeshStandardMaterial({color:0xb87333}));cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),A);s.add(cyl);arr(axis,0xdc2626);
+ return {r:g.radius,right:g.rightHanded,pose:g.pose.thumb}};
+window.view=(x,y,z)=>{c.position.set(x,y,z);c.lookAt(...(window.look||[0,0,0]));r.render(s,c)};window.ok=1;
+</script></body></html>
+<script type="module">
+window.thumbOnly=(abd,opp,roll)=>{const h=window.__h;const p={wrist:{flex:0,dev:0},thumb:{abd,opp,roll,mcp:0,ip:0}};for(const f of['index','middle','ring','pinky'])p[f]={spread:0,mcp:0,pip:0,dip:0};h.applyPose(p);h.group.quaternion.identity();h.group.position.set(0,-1,0);window.look=[-0.3,0.3,0]};
+</script>
