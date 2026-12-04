@@ -2,7 +2,7 @@
 // Playwright routing, runs scripted steps and writes screenshots.
 // usage: node tools/harness/app.cjs '<steps json [{js, wait, shot}]>' outPrefix [width height]
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
-const DIST = path.resolve(__dirname, '../../dist');
+const DIST = path.resolve(__dirname, '../..', process.env.DIST || 'dist');
 const TYPES = { '.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css', '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.json': 'application/json' };
 (async () => {
   const [stepsJson, out, W = 1400, H = 860] = process.argv.slice(2);

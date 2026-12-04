@@ -20,6 +20,26 @@ import { TopBar, TimelineBar } from './ui/Bars.js';
 import { Recorder, exportSize, saveBlob, readTextFile } from './export/Exporter.js';
 
 const $ = (id) => document.getElementById(id);
+
+/** Fetch {"glb": base64} and decode it; reports megabytes received. Null if absent. */
+async function fetchGlbJson(url, onMB) {
+  const r = await fetch(url);
+  if (!r.ok) return null;
+  const reader = r.body.getReader();
+  const parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); n += value.length;
+    onMB?.(n / 1048576);
+  }
+  const text = new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+  const bin = atob(JSON.parse(text).glb);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
 const DEG = 180 / Math.PI;
 
 /** Which timeline group each vector belongs to. */
@@ -68,9 +88,17 @@ class App {
 
   async loadHand() {
     const el = $('loading');
-    const url = `${import.meta.env.BASE_URL}models/right-hand.glb`;
+    const base = import.meta.env.BASE_URL;
+    const pct = el.querySelector('span');
     try {
-      await this.rig.load(url, (e) => { if (e.total) el.querySelector('span').textContent = `${Math.round((e.loaded / e.total) * 100)} %`; });
+      try {
+        await this.rig.load(`${base}models/right-hand.glb`, (e) => { if (e.total) pct.textContent = `${Math.round((e.loaded / e.total) * 100)} %`; });
+      } catch (glbErr) {
+        // hosts that cannot serve .glb get the same bytes as base64 JSON: {"glb": "..."}
+        const buf = await fetchGlbJson(`${base}models/right-hand.glb.json`, (mb) => { pct.textContent = `${mb.toFixed(1)} MB`; });
+        if (!buf) throw glbErr;
+        await this.rig.load(buf);
+      }
       el.hidden = true;
     } catch (err) {
       el.classList.add('error');
@@ -237,7 +265,7 @@ class App {
     const canvas = this.stage.renderAt(w, h, transparent);
     canvas.toBlob((blob) => {
       if (!blob) return this.toast('This browser could not create the image.');
-      saveBlob(blob, `rhr-${this.state.mode}-${w}x${h}.png`, (u, b, n) => this.fileSaved(u, b, n));
+      saveBlob(blob, `rhr-${this.state.mode}-${w}x${h}.png`, (u, b, n) => this.fileSaved(u, b, n), (m) => this.toast(m, 5000));
     }, 'image/png');
   }
 
@@ -254,7 +282,7 @@ class App {
         onStop: (blob, ext) => {
           this.recordingTimeline = false;
           document.body.classList.remove('recording');
-          saveBlob(blob, `rhr-${this.state.mode}-${w}x${h}.${ext}`, (u, b, n) => this.fileSaved(u, b, n));
+          saveBlob(blob, `rhr-${this.state.mode}-${w}x${h}.${ext}`, (u, b, n) => this.fileSaved(u, b, n), (m) => this.toast(m, 5000));
           this.panels.build();
         },
       });
@@ -272,7 +300,7 @@ class App {
   saveConfig() {
     this.state.camera.current = { ...this.stage.getCameraState() };
     const text = serialize(this.state);
-    saveBlob(new Blob([text], { type: 'application/json' }), `rhr-${this.state.mode}.json`, (u, b, n) => this.fileSaved(u, b, n));
+    saveBlob(new Blob([text], { type: 'application/json' }), `rhr-${this.state.mode}.json`, (u, b, n) => this.fileSaved(u, b, n), (m) => this.toast(m, 5000));
   }
 
   loadConfig() {

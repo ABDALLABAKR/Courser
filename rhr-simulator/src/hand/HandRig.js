@@ -50,8 +50,10 @@ export class HandRig {
     this.pose = relaxedPose();
   }
 
-  async load(url, onProgress) {
-    const gltf = await new GLTFLoader().loadAsync(url, onProgress);
+  /** src: URL of a .glb, or the .glb bytes as an ArrayBuffer. */
+  async load(src, onProgress) {
+    const loader = new GLTFLoader();
+    const gltf = src instanceof ArrayBuffer ? await loader.parseAsync(src, '') : await loader.loadAsync(src, onProgress);
     this.root = gltf.scene;
     this.scaler.add(this.root);
     const extras = gltf.parser.json.asset?.extras || {};

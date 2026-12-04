@@ -20,11 +20,31 @@ export function exportSize(stage, resKey, aspect) {
   return RESOLUTIONS[resKey][aspect];
 }
 
+let dlPromise;
+/** The viewer's download permission when running as a Claude artifact (null elsewhere). */
+function artifactDownloads() {
+  if (!dlPromise) dlPromise = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+  return dlPromise;
+}
+artifactDownloads();
+
 /**
- * Save a Blob. Uses a download link; when the page is sandboxed and downloads are
- * blocked, `fallback` shows the file in a dialog instead.
+ * Save a Blob. Inside a Claude artifact the viewer is asked to confirm the download;
+ * elsewhere a download link is used and `fallback` shows a link to the file in case
+ * the browser blocked the download. `notify(message)` reports the artifact outcome.
  */
-export function saveBlob(blob, name, fallback) {
+export async function saveBlob(blob, name, fallback, notify) {
+  const dl = await artifactDownloads();
+  if (dl) {
+    try {
+      await dl.save({ filename: name, data: blob });
+      notify?.(`Saved <b>${name}</b>`);
+    } catch (e) {
+      const why = { declined: 'the download was declined', rate_limited: 'another download is waiting — try again in a moment', too_large: 'the file is too large here — try a smaller resolution', host_unavailable: 'this app cannot save files — open the artifact in a browser' }[e?.code] || (e?.message || 'saving is not available here');
+      notify?.(`${name} was not saved: ${why}.`);
+    }
+    return;
+  }
   const url = URL.createObjectURL(blob);
   try {
     const a = document.createElement('a');

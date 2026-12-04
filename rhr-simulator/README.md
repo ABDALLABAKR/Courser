@@ -36,6 +36,14 @@ npm run preview    # serves dist/ at http://localhost:4173
 model loading from `file://` URLs, so serve it over HTTP: for example
 `npx serve dist` or `python3 -m http.server -d dist`.
 
+To build the copy that is hosted as a Claude artifact (the hand model is shipped as
+base64 JSON there because the host does not serve `.glb`, and downloads go through the
+viewer's confirmation):
+
+```bash
+npm run build:artifact   # writes dist-artifact/
+```
+
 To run the physics tests:
 
 ```bash
