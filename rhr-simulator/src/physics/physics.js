@@ -195,7 +195,7 @@ export function computeSolenoid(s) {
   res.vectors.r = { dir: scale(front.e1, -1), mag: S.radius, origin: pt, unit: 'm', lengthScene: S.radius / mpu };
   res.hand = {
     three: { thumb: tangent, index: scale(front.e1, -1), middle: Bhat, anchor: pt, names: ['I', 'r̂', 'B'] },
-    grip: { axis: Bhat, center: add(c, scale(Bhat, S.length / mpu / 2 + s.hand.gripAlong)), curl: 'I' },
+    grip: { axis: Bhat, center: add(c, scale(Bhat, S.length / mpu / 2 + 1.5 + s.hand.gripAlong)), curl: 'I' },
   };
   res.rows.push(
     row('given-N', 'given', 'Number of turns', `N = ${S.turns}`),

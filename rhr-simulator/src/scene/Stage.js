@@ -217,6 +217,7 @@ export class Stage {
   /* ------------------------------------------------------------- sizing & render */
 
   resize() {
+    if (this.lockSize) return; // fixed export size while recording
     const W = this.host.clientWidth || 1, H = this.host.clientHeight || 1;
     let w = W, h = H;
     const ratio = this.aspect === '16:9' ? 16 / 9 : this.aspect === '9:16' ? 9 / 16 : this.aspect === '1:1' ? 1 : null;

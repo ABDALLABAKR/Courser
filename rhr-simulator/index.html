@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Right-Hand Rule Simulator</title>
+  <meta name="description" content="Interactive 3D right-hand rule simulator for teaching electromagnetism." />
+</head>
+<body>
+  <div id="app">
+    <header id="topbar"></header>
+    <main id="stage-wrap">
+      <div id="viewport"></div>
+      <aside id="info" class="info" aria-label="Information panel"></aside>
+      <div id="caption" hidden></div>
+      <div id="loading"><div class="spinner"></div>Loading the hand model… <span></span></div>
+      <div id="toast" hidden role="status"></div>
+      <button id="exit-present" title="Exit presentation (Esc)">Exit presentation</button>
+      <div id="rec-dot" title="Recording">REC</div>
+    </main>
+    <aside id="panel" aria-label="Controls"></aside>
+    <footer id="timeline"></footer>
+  </div>
+  <input type="file" id="file" accept=".json,application/json" hidden />
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

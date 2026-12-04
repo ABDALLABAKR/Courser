@@ -58,7 +58,7 @@ export const MODES = {
     rule: 'grip',
     groups: ['source', 'current', 'field', 'bvec', 'hand'],
     angle: null,
-    camera: { pos: [4.5, 4.2, 9], target: [0.6, 0, 0] },
+    camera: { pos: [2.6, 4.4, 11.5], target: [-0.4, 0, 0] },
     steps: [
       { caption: 'A solenoid: N turns of wire carrying a current I.', show: ['source', 'current'] },
       { caption: 'Curl your right-hand fingers in the direction of the current.', show: ['hand'] },
