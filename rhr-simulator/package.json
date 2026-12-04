@@ -1,0 +1,21 @@
+{
+  "name": "rhr-simulator",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Interactive 3D right-hand rule simulator for teaching electromagnetism (Three.js)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "katex": "0.16.22",
+    "lil-gui": "0.20.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "vite": "7.1.12"
+  }
+}
